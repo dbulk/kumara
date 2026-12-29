@@ -1,14 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 - 2026-12-28
 
-- Everything grows to fill a big screen
-- A start screen, with high scores, how to play and credits inside it
-- Tap 1 to 9 in order, as fast as you can
-- High scores: your own ten best are kept, with the day you got them. See them from the opening screen or after a game
-- On a site that keeps public scores, make this week's or the all-time top ten and put your initials on it
-- For sites: set the element's `scores` property to keep public scores
-- The game has its own icon for browser tabs and home screens
-- For sites: removing the game from the page also stops its audio
-- For sites: a game that is moved, or taken off the page and put back, is paused where it was
-- For sites: set `byline` or `byline-logo` to put your name or logo on the start screen
+- Build a crossword on a garden bed, by finger, mouse or keyboard, with letters cut into kūmara, kept in a kete
+- Dig for another letter when they all make words, put one back for three, and use up the bag to win
+- Race a simulated player, at one of three levels. You see the shape of its grid as you play, and both grids at the end
+- Play a friend who opens your link, where the page can connect you. If either drops out, there's a minute to come back
+- US or UK English, and a short game
+- A game can be left and carried on with later

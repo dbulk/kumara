@@ -1,44 +1,26 @@
-# Game Template
+# Kūmara
 
-Tap 1 to 9 in order, as fast as you can.
-
-![Game Template](screenshot.webp)
-
-## Make a game from this
-
-Delete this section when you're done.
-
-1. Press **Use this template** on GitHub, make the new repo public, and clone it. Check the name for trademarks first.
-2. Put the game's name in. This covers the package, script, element, page title, storage keys and this file:
-
-   ```sh
-   git grep -lzE 'game-template|template-game|Game Template' | xargs -0 perl -pi -e 's/game-template/pebble/g; s/template-game/pebble-game/g; s/Game Template/Pebble/g'
-   ```
-
-3. Change the description, here, in `package.json` and on GitHub, and draw the icon in `src/public/icon.svg`: a 32×32 square whose background has `rx='6'`. Then `node icons.mjs <game>` in the games folder makes `apple-touch-icon.png` from it.
-4. Make a `dev` branch. PRs go into it, and it is merged into `main` to release.
-5. Replace the placeholder game: `game.ts`, its test, the tones in `sound.ts`, `styles.ts`, and most of `main.ts` and its test. Everything around the play comes from [`game-shell`](https://github.com/dbulk/game-shell): the start screen, pausing, dialogs, volume and high scores, with a count-in and saved games if you ask for them. Its README says how. Give the start screen a `logo`, a `backdrop` made with `Scene`, and colors of its own on `.start`, as Rocket Rubble does.
-6. Name the game's board in `src/public/scores.json`, and set both limits on it to about three times what a near-perfect player gets. The tables put the highest score first. A game without scores deletes that file and its test, the `scores` option in `main.ts`, and the section on high scores below.
-7. Replace `screenshot.webp` and `screenshot-dark.webp`, or delete the dark one if the game has one look. Releases need the first.
-8. Start `CHANGELOG.md` over.
+Dig up letters and race to build a crossword, against a friend, or a simulated player. There are no turns: whenever all your letters make words you dig, and everyone draws another.
 
 ## Put it on your site
 
-Unzip the [latest release](https://github.com/dbulk/game-template/releases/latest) into a folder on your site, load its script, and put the game where you want it:
+Unzip the [latest release](https://github.com/dbulk/kumara/releases/latest) into a folder on your site, load its script, and put the game where you want it:
 
 ```html
-<script type="module" src="/game-template/game-template.js"></script>
-<template-game style="height: 700px"></template-game>
+<script type="module" src="/kumara/kumara.js"></script>
+<kumara-game style="height: 700px"></kumara-game>
 ```
 
-It fills the box it's given, so give it a height. The `index.html` in the folder plays it on a page of its own. `icon.svg` and `apple-touch-icon.png` are the game's icons, for your pages to use. The player's ten best games, their initials and the sound setting are kept in `localStorage`, under keys starting with `game-template:`.
+It fills the box it's given, so give it a height, and follows the light or dark setting. The `index.html` in the folder plays it on a page of its own. `icon.svg` and `apple-touch-icon.png` are the game's icons, for your pages to use. Keep the `assets` folder beside the script, as the words and the simulated player are in it.
+
+The game being played, the last choices and the sound setting are kept in `localStorage`, under keys starting with `kumara:`. During a game with a friend, its code and where your letters are go in `sessionStorage`, to come back with after a reload. The game sends nothing anywhere by itself. If you connect players, as below, their moves go through your server.
 
 ### Your name or logo
 
 Set `byline`, `byline-logo` or both, and the start screen shows them under the game's name. With `byline-logo-dark` too, it shows whichever logo suits its background:
 
 ```html
-<template-game byline="by Us" byline-logo="/logo.svg"></template-game>
+<kumara-game byline="by Us" byline-logo="/logo.svg"></kumara-game>
 ```
 
 ### Sound
@@ -46,31 +28,55 @@ Set `byline`, `byline-logo` or both, and the start screen shows them under the g
 By itself the game has its own sound button. Set `effects-volume`, from 0 to 1, and it uses that and hides its button. The element's `channels` property lists the sounds it has, `['effects']` here.
 
 ```js
-document.querySelector('template-game').setAttribute('effects-volume', '0.5');
+document.querySelector('kumara-game').setAttribute('effects-volume', '0.5');
 ```
 
-### High scores
+### Playing with a friend
 
-By itself the game shows only the player's own ten best. To have public scores, set the element's `scores` property to an object that keeps them:
+Two people can play if your page can connect them. Set the element's `rooms` property, and the start screen offers a friend first. Without it, there's only the simulated player.
+
+```ts
+interface Rooms {
+  readonly invited: string | null;              // the code in the link that opened the page, if one did
+  create (options: Options): Promise<Room>;     // the game's choices, to pass on to the server
+  join (code: string): Promise<Room>;           // also comes back to a room; rejects if it's full or gone
+}
+interface Room {
+  readonly code: string;
+  readonly link: string;                        // for a friend to open
+  send (message: string): void;
+  onmessage: ((message: string) => void) | null; // keep what comes before it's set
+  onclose: (() => void) | null;                 // the connection was lost; the game then joins again
+  leave (): void;
+}
+```
+
+The server runs `room.js` from the release, which has all the rules, no dependencies, and no timers or connections of its own:
 
 ```js
-await customElements.whenDefined('template-game');
-document.querySelector('template-game').scores = {
-  start () {}, // a new game has begun
-  async top (board) { return { week: [], all: [{ initials: 'ABC', score: 500 }] }; },
-  async submit (board, initials, score) { /* store it, and return the same as top() */ }
-};
+import { GameRoom } from './room.js';
+
+const room = GameRoom.create(options, seed);    // null if the options are no good; the seed is a random whole number under 2 ** 32
+const joined = room.join(key, Date.now());      // { player, sendings }, or null if it's full
+room.receive(player, message, Date.now());      // sendings
+room.drop(player, Date.now());                  // sendings, when a connection is lost
+room.wakeAt;                                    // when to call wake(), or null; look again after every call
+room.wake(Date.now());                          // sendings
+room.empty;                                     // nobody is connected
+JSON.stringify(room.state);                     // all there is to it, and new GameRoom(state) carries on
 ```
 
-- Each table has up to ten scores, highest first. `board` is always `'main'` here.
-- The game asks for three initials, A to Z, when a score makes either table, and then calls `submit`.
-- To turn down some initials, throw an error whose `name` is `InitialsError`, and the game asks for others. After any other error it shows the player's own scores.
-- Scores come from the browser, so anyone can make one up. `scores.json`, beside the script, helps you turn down the unbelievable ones: for each board, the `most` a game can score and the most `perSecond` since it began. They are about three times what a near-perfect player manages.
+- `sendings` is a list of `{ to, message }`: a player's number, and a string to send them.
+- The key is a random string that the browser makes up for one room and keeps to come back with. Keep it from the other player.
+- If a player joins again before their old connection is known to be lost, close the old one without calling `drop`.
+- The room checks every message, and that players hold the letters they place. It trusts them on whether their words are words. Limiting how many messages and rooms there are is up to your server.
+
+`src/dev-rooms.ts` is a small example, which joins two tabs of one browser with no server. `npm start` uses it.
 
 ## Development
 
-`npm install`, then `npm start` to play it, `npm test` and `npm run lint` to check it, and `npm run build` to write it to `dist/`. Pushing a version tag publishes a release.
+`npm install`, then `npm start` to play it, `npm test` and `npm run lint` to check it, and `npm run build` to write it to `dist/`. `node scripts/words.mjs` makes the list of words again, and `node scripts/bots.mjs` plays simulated players against each other. Pushing a version tag publishes a release.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except for the word list. It is made by `scripts/words.mjs` from Kevin Atkinson's [SCOWL](https://wordlist.aspell.net/), under [its own terms](LICENSE-words), and the ENABLE list, which is in the public domain. Keep that file with the game. The logo is in outlines of [Titan One](https://fonts.google.com/specimen/Titan+One), by Rodrigo Fuenzalida, under the SIL Open Font License.
