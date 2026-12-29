@@ -1,5 +1,6 @@
 import { el } from '@dbulk/game-shell';
 import { Shell, type Content } from '@dbulk/game-shell/shell';
+import { makeGarden } from './backdrop.ts';
 import { Board } from './board.ts';
 import { Bot, skills, type BotState } from './bot.ts';
 import { Clock } from './clock.ts';
@@ -8,6 +9,8 @@ import { Choices } from './options.ts';
 import { finalGrid, Peek } from './pictures.ts';
 import { Rival } from './rival.ts';
 import { LocalTable, type Seat } from './seat.ts';
+import { LOGO } from './logo.ts';
+import { Sound } from './sound.ts';
 import styles from './styles.ts';
 import { Table, type News, type Options, type Placed, type TableState } from './table.ts';
 import { loadWords, type Words } from './words.ts';
@@ -42,8 +45,15 @@ const RIVAL = 1;
 const REPLANT_NEEDS = 3;
 
 class KumaraGame extends Shell {
+  protected readonly sound = new Sound(this.volume);
+  protected readonly logo = LOGO;
+  protected readonly backdrop = makeGarden();
   private readonly board = new Board({
-    onChange: () => { this.save(); },
+    onChange: (to) => {
+      this.sound.play(to === 'grid' ? 'place' : 'back');
+      this.save();
+    },
+    onWrong: () => { this.sound.play('wrong'); },
     onDig: () => { this.game?.seat.send({ type: 'dig', grid: this.placed }); },
     onReplant: (id) => { this.game?.seat.send({ type: 'replant', id }); }
   });
@@ -68,8 +78,7 @@ class KumaraGame extends Shell {
     super({
       name: 'Kūmara',
       prefix: 'kumara:',
-      styles,
-      channels: [] // no sounds yet
+      styles
     });
     this.page.prepend(this.board.element); // before the header, which goes over it on a phone held sideways
     this.board.element.append(this.peek.element);
@@ -136,7 +145,8 @@ class KumaraGame extends Shell {
   protected creditsContent (): Content {
     return [
       'Made by Dave Bulkin\nCode under the MIT license',
-      'Words from SCOWL, copyright 2000-2018 by Kevin Atkinson, and ENABLE'
+      'Words from SCOWL, copyright 2000-2018 by Kevin Atkinson, and ENABLE',
+      'The logo is in Titan One, copyright 2011 by Rodrigo Fuenzalida, under the SIL Open Font License'
     ];
   }
 
@@ -194,6 +204,11 @@ class KumaraGame extends Shell {
         game.grid.add(news.letters);
         game.bag = news.bag;
         this.refresh();
+        if (news.by === game.player) {
+          this.sound.play(news.type === 'dug' ? 'dig' : 'replant');
+        } else if (news.type === 'dug') {
+          this.sound.play('rival');
+        }
         if (news.type === 'dug') {
           const { placed } = this;
           game.seat.send({ type: 'shape', squares: placed.map(([, x, y]) => [x, y]), left: game.grid.letters.length - placed.length });
@@ -210,6 +225,7 @@ class KumaraGame extends Shell {
         break;
       case 'over':
         game.over = true;
+        this.sound.play(news.winner === game.player ? 'won' : 'lost');
         this.finals.replaceChildren(finalGrid(news.winner === game.player ? 'You' : 'Them', news.shown));
         if (news.winner !== game.player) {
           game.seat.send({ type: 'show', grid: this.placed });

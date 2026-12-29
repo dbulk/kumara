@@ -12,6 +12,8 @@ const EDGE_SPEED = 0.45; // px a ms
 const GLIDE = 130; // ms for a letter to get where it's going
 const REACH = 22; // px from the middle of a handle that a finger still gets it
 
+const KINDS = ['purple', 'gold', 'red', 'orange']; // of kūmara. They only look different.
+
 /** Letters that move together. The first is the one that's put on a square. */
 interface Held { readonly ids: readonly number[], readonly corner: Point, readonly size: number }
 
@@ -37,8 +39,10 @@ const arrows: Partial<Record<string, [Direction, number]>> = {
 };
 
 export interface BoardHandlers {
-  /** The player moved a letter */
-  readonly onChange: () => void;
+  /** The player moved a letter, onto the grid or back to the tray */
+  readonly onChange: (to: 'grid' | 'tray') => void;
+  /** They tried to dig, but something was wrong */
+  readonly onWrong: () => void;
   readonly onDig: () => void;
   readonly onReplant: (id: number) => void;
 }
@@ -184,6 +188,7 @@ export class Board {
       return;
     }
     this.faults = faults;
+    this.handlers.onWrong();
     const words = [...new Set(faults.wrong.map((run) => grid.spell(run)))];
     this.say(words.length > 1 ? `Not words: ${words.join(', ')}` : words.length === 1 ? `${words[0]} isn’t a word` : 'Join all the letters up');
     this.draw();
@@ -218,7 +223,7 @@ export class Board {
       }
     }
     return grid.letters.filter(({ id }) => !this.tiles.has(id)).map(({ id, letter }) => {
-      const tile = el('div', { className: 'tile' });
+      const tile = el('div', { className: `tile ${KINDS[id % KINDS.length]}` });
       tile.dataset.letter = letter; // drawn by CSS, as the browser's find would highlight it if it were text
       this.tiles.set(id, tile);
       this.element.append(tile);
@@ -361,7 +366,8 @@ export class Board {
     }
     this.draw();
     if (moved) {
-      this.handlers.onChange();
+      const placed = letters?.some(({ id }) => this.grid?.where(id) !== undefined && this.grid.where(id) !== squares.get(id)) === true;
+      this.handlers.onChange(placed ? 'grid' : 'tray');
     }
     if (reducedMotion()) {
       return;
