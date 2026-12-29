@@ -1,7 +1,7 @@
 import { el, reducedMotion } from '@dbulk/game-shell';
 import { Gestures } from './gestures.ts';
 import { step, type Direction, type Grid, type Square } from './grid.ts';
-import { layTray, slotCorner, Tray, type TrayLayout } from './tray.ts';
+import { layTray, slotAt, slotCorner, Tray, type TrayLayout } from './tray.ts';
 import { inside, View, type Box, type Point } from './view.ts';
 
 const LIFT = 42; // px that what's dragged floats above a finger, or it would be hidden
@@ -100,7 +100,7 @@ export class Board {
     this.cursor = { x: 0, y: 0 };
     this.direction = 'across';
     this.typing = false;
-    this.tray.slots = [];
+    this.tray.ids = [];
     this.tiles.forEach((tile) => { tile.remove(); });
     this.tiles.clear();
     for (const { id, letter } of grid.letters) {
@@ -177,8 +177,8 @@ export class Board {
   private typeLetter (grid: Grid, letter: string): void {
     const there = grid.at(this.cursor);
     if (there === undefined || this.letter(there) !== letter) {
-      const id = this.tray.slots.find((slot) => slot !== null && this.letter(slot) === letter);
-      if (id === undefined || id === null) {
+      const id = this.tray.ids.find((loose) => this.letter(loose) === letter);
+      if (id === undefined) {
         this.shake();
         return;
       }
@@ -253,18 +253,11 @@ export class Board {
     }
   }
 
-  /** Fits the tray to the letters in it. It keeps its gaps until it would be smaller, or its letters larger, without them. */
+  /** Fits the tray to the letters in it */
   private arrange (): void {
-    const loose = this.grid?.letters.filter(({ id }) => this.grid?.where(id) === undefined).map(({ id }) => id) ?? [];
-    this.tray.update(loose);
-    const lay = (count: number): TrayLayout =>
-      layTray(count, { left: 0, top: 0, width: this.width, height: this.height }, this.sideways, this.unit, this.header);
-    this.layout = lay(this.tray.slots.length);
-    const compact = lay(this.tray.count);
-    if (compact.rows < this.layout.rows || compact.pitch > this.layout.pitch) {
-      this.tray.compact();
-      this.layout = compact;
-    }
+    this.tray.update(this.grid?.letters.filter(({ id }) => this.grid?.where(id) === undefined).map(({ id }) => id) ?? []);
+    const board = { left: 0, top: 0, width: this.width, height: this.height };
+    this.layout = layTray(this.tray.ids.length, board, this.sideways, this.unit, this.header);
   }
 
   private draw (): void {
@@ -278,11 +271,7 @@ export class Board {
     Object.assign(this.panel.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
 
     const spots = new Map<number, Spot>();
-    this.tray.slots.forEach((id, slot) => {
-      if (id !== null) {
-        spots.set(id, { ...slotCorner(slot, layout, this.tray.slots.length), size: layout.size });
-      }
-    });
+    this.tray.ids.forEach((id, slot) => { spots.set(id, { ...slotCorner(slot, layout, this.tray.ids.length), size: layout.size }); });
     for (const { id } of grid.letters) {
       const square = grid.where(id);
       if (square !== undefined) {
@@ -297,13 +286,14 @@ export class Board {
       });
     }
     this.spots = spots;
+    const swap = this.dragging === null ? undefined : this.swapWith(this.dragging, grid);
     for (const [id, tile] of this.tiles) {
       const spot = spots.get(id);
       if (spot !== undefined) {
         place(tile, spot);
         tile.classList.toggle('loose', grid.where(id) === undefined);
         tile.classList.toggle('held', held.includes(id));
-        tile.classList.toggle('selected', this.selected.includes(id));
+        tile.classList.toggle('selected', this.selected.includes(id) || id === swap);
       }
     }
     this.drawTargets(grid);
@@ -355,23 +345,30 @@ export class Board {
     return this.selected.length === 1 || this.selected.every((id) => run.includes(id)) ? run : [];
   }
 
+  private looseAt (point: Point): number | undefined {
+    return this.tray.ids[slotAt(point, this.layout, this.tray.ids.length)];
+  }
+
+  /** The loose letter that the one being dragged would swap with. One from the grid just goes at the end. */
+  private swapWith (drag: Drag, grid: Grid): number | undefined {
+    const [id] = drag.held.ids;
+    const other = this.dropAt(drag) === 'tray' && grid.where(id) === undefined ? this.looseAt(this.aim(drag)) : undefined;
+    return other === id ? undefined : other;
+  }
+
   private hold (ids: readonly number[]): Held | null {
     const spot = this.spots.get(ids[0]);
     return spot === undefined ? null : { ids, corner: spot, size: spot.size };
   }
 
   private readonly find = (point: Point): Held | null => {
-    const { grid, layout, tray, view } = this;
+    const { grid, layout, view } = this;
     if (grid === undefined) {
       return null;
     }
     if (inside(point, layout.box)) {
-      const id = tray.slots.find((_, slot) => {
-        const { x, y } = slotCorner(slot, layout, tray.slots.length);
-        const gap = (layout.pitch - layout.size) / 2;
-        return inside(point, { left: x - gap, top: y - gap, width: layout.pitch, height: layout.pitch });
-      });
-      return id === undefined || id === null ? null : this.hold([id]);
+      const id = this.looseAt(point);
+      return id === undefined ? null : this.hold([id]);
     }
     const id = grid.at(view.squareAt(point));
     if (id !== undefined) {
@@ -492,9 +489,12 @@ export class Board {
     dragging.point = point;
     const { ids } = dragging.held;
     const to = this.dropAt(dragging);
+    const swap = this.swapWith(dragging, grid);
     this.change(() => {
       this.endDrag();
-      if (to === 'tray') {
+      if (swap !== undefined) {
+        this.tray.swap(ids[0], swap);
+      } else if (to === 'tray') {
         ids.forEach((id) => { grid.lift(id); });
       } else if (to !== null) {
         grid.move(ids, to);
