@@ -2,7 +2,7 @@
 
 Dig up letters and race to build a crossword.
 
-It is still being built: so far you can play alone, against nobody. The plan is a game for one, against a simulated player, and then for two.
+It is still being built: so far you can play against a simulated player. Playing with a friend is next.
 
 ## Put it on your site
 

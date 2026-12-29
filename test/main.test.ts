@@ -13,6 +13,9 @@ const wordFile = readFileSync(new URL('../src/words.txt', import.meta.url), 'utf
 let online = true;
 globalThis.fetch = () => online ? Promise.resolve(new Response(wordFile)) : Promise.reject(new Error('offline'));
 
+/** A simulated player that never gets round to anything. rival.test.ts has one that does. */
+globalThis.Worker = class { postMessage (): void {} terminate (): void {} } as unknown as typeof Worker;
+
 type Kumara = HTMLElement & { state: string };
 
 async function open (keep = false): Promise<Kumara> {
@@ -97,7 +100,7 @@ test('with all the letters in words, digging draws another', async () => {
   look(element).click('Dig!');
   assert.equal(loose(element), 'S');
   assert.equal(find(element, '.tile').length, 4);
-  assert.equal(bag(element), '2 in the bag');
+  assert.equal(bag(element), '1 in the bag');
 });
 
 const message = (element: Kumara): string => find(element, '.message')[0].textContent ?? '';
@@ -136,6 +139,7 @@ test('using up the bag wins, and leaves nothing to resume', async () => {
   type('cat');
   look(element).click('Kūmara!');
   assert.equal(look(element).title, 'Kūmara!');
+  assert.equal(find(element, 'dialog .finals text').map((letter) => letter.textContent).join(''), 'CAT');
   assert.equal(element.state, 'over');
   assert.equal(saved(), null);
 });

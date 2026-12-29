@@ -27,12 +27,38 @@ header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
 }
 .tray { position: absolute; z-index: 2; background: var(--tray); }
 .tray.over { box-shadow: inset 0 0 0 calc(3 * var(--px)) var(--mark); }
+/* The other grid. What's under it can still be reached. */
+.peek {
+  position: absolute;
+  z-index: 2;
+  top: calc(8 * var(--px));
+  left: calc(8 * var(--px));
+  width: calc(100 * var(--px));
+  padding: calc(4 * var(--px));
+  border-radius: calc(6 * var(--px));
+  background: color-mix(in srgb, var(--tray) 88%, transparent);
+  font-size: calc(12 * var(--px));
+  text-align: center;
+  pointer-events: none;
+}
+.peek svg { display: block; width: 100%; height: calc(76 * var(--px)); fill: var(--fg); }
+.peek p { margin: calc(3 * var(--px)) 0 0; }
+
+/* Both grids at the end: side by side, or one at a time to swipe between on a phone held upright */
+dialog:has(.finals) { width: min(calc(860 * var(--px)), calc(100% - calc(16 * var(--px)))); padding: calc(10 * var(--px)); }
+dialog .finals { display: flex; gap: calc(12 * var(--px)); margin-bottom: calc(14 * var(--px)); overflow-x: auto; scroll-snap-type: x mandatory; }
+.finals figure { flex: 1 0 0; min-width: 0; margin: 0; scroll-snap-align: center; }
+.finals figcaption { font-weight: 600; }
+.finals svg { display: block; width: 100%; height: min(46cqh, calc(420 * var(--px))); margin: calc(6 * var(--px)) 0; fill: #f4ead2; }
+.finals text { fill: #1b1b1b; font: 700 .72px system-ui, sans-serif; text-anchor: middle; }
+.finals p { margin: 0; font-size: calc(14 * var(--px)); }
+@container (max-width: 600px) { .finals figure { flex-basis: 88%; } }
 .finish { height: 100%; display: flex; align-items: center; justify-content: center; padding: 0 calc(10 * var(--px)); text-align: center; }
 .finish p { margin: 0; }
 .dig { width: min(calc(180 * var(--px)), 100%); min-height: calc(46 * var(--px)); background: var(--go); color: #fff; font-size: calc(22 * var(--px)); }
 .replant { position: absolute; z-index: 2; top: calc(8 * var(--px)); right: calc(8 * var(--px)); min-height: calc(44 * var(--px)); }
 .replant.over { outline: calc(3 * var(--px)) solid var(--mark); }
-.message { position: absolute; z-index: 5; top: calc(60 * var(--px)); left: 0; right: 0; text-align: center; pointer-events: none; }
+.message { position: absolute; z-index: 5; top: calc(118 * var(--px)); left: 0; right: 0; text-align: center; pointer-events: none; }
 .message span {
   display: inline-block;
   padding: calc(6 * var(--px)) calc(14 * var(--px));
@@ -42,7 +68,7 @@ header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
   animation: message 2.6s both;
 }
 @keyframes message { 0% { opacity: 0; } 8%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
-.views { position: absolute; z-index: 2; top: calc(8 * var(--px)); left: calc(8 * var(--px)); display: flex; gap: calc(6 * var(--px)); }
+.views { position: absolute; z-index: 2; top: calc(8 * var(--px)); left: calc(116 * var(--px)); display: flex; gap: calc(6 * var(--px)); }
 .views button { opacity: .85; }
 @media (pointer: coarse) { .zoom { display: none; } } /* fingers pinch */
 
@@ -89,7 +115,7 @@ header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
 .cursor.down::after { top: 100%; left: 50%; border-color: var(--mark) transparent transparent; translate: -50% 2px; }
 .tile.wrong::before { color: var(--bad); box-shadow: inset 0 0 0 2px var(--bad), 0 0 0 1px var(--bad); }
 /* No thinking while it's paused */
-.board.covered :is(.tile, .handle, .cursor, .finish) { visibility: hidden; }
+.board.covered :is(.tile, .handle, .cursor, .finish, .peek, .message) { visibility: hidden; }
 /* Moves a whole word */
 .handle { z-index: 1; display: grid; place-items: center; cursor: grab; }
 .handle::before {
@@ -111,6 +137,11 @@ header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
   .page > header { position: absolute; top: 0; right: 0; width: calc(${SIDE} * var(--px)); background: var(--tray); }
   .page > header h1 { display: none; }
   .page > header .bag { flex: 1; font-size: calc(14 * var(--px)); }
+  dialog:has(.finals) h2 { margin: 0; font-size: calc(20 * var(--px)); }
+  dialog:has(.finals) > p { margin: 0 0 calc(4 * var(--px)); }
+  dialog .finals { margin-bottom: calc(8 * var(--px)); font-size: calc(14 * var(--px)); }
+  .finals svg { height: 44cqh; margin: calc(3 * var(--px)) 0; }
+  .finals p { font-size: calc(12 * var(--px)); }
   .replant { right: calc(${SIDE + 8} * var(--px)); }
 }
 `;

@@ -16,6 +16,12 @@ export function playOut (words: Words, options: Options, levels: readonly Level[
     result.longest = Math.max(result.longest, performance.now() - before);
   };
   const tell = (news: readonly Delivery[], now: number): void => {
+    bots.forEach((bot, i) => {
+      const seen = bot.placed(now).length;
+      if (seen > table.state.hands[i].length) {
+        throw new Error('It placed more letters than it has');
+      }
+    });
     news.forEach(({ to, news }) => { time(() => { bots[to].hear(news, now); }); });
   };
   tell(table.opening(), 0);

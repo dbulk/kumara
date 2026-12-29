@@ -34,6 +34,9 @@ export interface BotState {
   readonly grid: readonly Placed[];
   readonly bag: number;
   readonly plan: Plan | null;
+  /** When it began on that plan, and the letters it's still to place for it, in order */
+  readonly began: number;
+  readonly moving: readonly number[];
 }
 
 const REPLANT_NEEDS = 3;
@@ -49,7 +52,7 @@ export class Bot {
   }
 
   static fresh (level: Level, seed: number): BotState {
-    return { level, seed, hand: [], grid: [], bag: 0, plan: null };
+    return { level, seed, hand: [], grid: [], bag: 0, plan: null, began: 0, moving: [] };
   }
 
   hear (news: News, now: number): void {
@@ -73,6 +76,18 @@ export class Bot {
     this.think(now);
   }
 
+  /** The letters it has placed by now, as it doesn't put them all down at once */
+  placed (now: number): readonly Placed[] {
+    const waiting = new Set(this.waiting(now));
+    return this.state.grid.filter(([id]) => !waiting.has(id));
+  }
+
+  private waiting (now: number): readonly number[] {
+    const { plan, began, moving } = this.state;
+    const done = plan === null || now >= plan.at ? 1 : (now - began) / (plan.at - began);
+    return moving.slice(Math.floor(moving.length * done));
+  }
+
   /** Finds places for its letters, and plans to dig when it would have got them there. One that has just sat down keeps the plan it had. */
   think (now: number, sitting = false): void {
     if (this.state.hand.length === 0 || (sitting && this.state.plan !== null)) {
@@ -89,9 +104,10 @@ export class Bot {
     const next = assign(hand, grid, solution.layout);
 
     const before = new Map(grid.map(([id, x, y]) => [id, squareKey(x, y)]));
-    const moved = next.filter(([id, x, y]) => before.get(id) !== squareKey(x, y)).length;
+    const moved = next.filter(([id, x, y]) => before.get(id) !== squareKey(x, y)).map(([id]) => id);
+    const waiting = this.waiting(now).filter((id) => !moved.includes(id) && next.some(([other]) => other === id));
     const stuck = solution.left.length > 0;
-    const seconds = (think * (stuck ? 1.5 : 1) + place * moved) * spread(random);
+    const seconds = (think * (stuck ? 1.5 : 1) + place * moved.length) * spread(random);
     // If it was still busy with the last letters, it sees to these after them
     const at = Math.max(now, plan?.at ?? 0) + seconds * 1000;
 
@@ -101,7 +117,7 @@ export class Bot {
       const [worst] = hand.filter(({ id }) => !there.has(id)).sort((a, b) => difficulty(b.letter) - difficulty(a.letter));
       move = bag >= REPLANT_NEEDS ? { type: 'replant', id: worst.id } : null;
     }
-    this.state = { ...this.state, grid: next, plan: { at, move }, seed: Math.floor(random() * 2 ** 32) };
+    this.state = { ...this.state, grid: next, plan: { at, move }, began: now, moving: [...waiting, ...moved], seed: Math.floor(random() * 2 ** 32) };
   }
 }
 

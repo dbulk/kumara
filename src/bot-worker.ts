@@ -12,11 +12,12 @@ scope.onmessage = ({ data: ask }) => {
     bot = new Bot(ask.state, ask.known);
   }
   if (bot !== null) {
+    const placed = bot.placed(ask.now); // before it thinks again
     if (ask.type === 'hear') {
       bot.hear(ask.news, ask.now);
     } else {
       bot.think(ask.now, ask.type === 'sit');
     }
-    scope.postMessage({ id: ask.id, state: bot.state });
+    scope.postMessage({ id: ask.id, state: bot.state, placed });
   }
 };
