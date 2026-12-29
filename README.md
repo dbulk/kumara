@@ -2,7 +2,7 @@
 
 Dig up letters and race to build a crossword.
 
-It is still being built: so far you can lay letters out on a board, with no rules. The plan is a game for one, against a simulated player, and then for two.
+It is still being built: so far you can play alone, against nobody. The plan is a game for one, against a simulated player, and then for two.
 
 ## Put it on your site
 
@@ -13,7 +13,9 @@ There is no release yet. `npm run build` writes the game to `dist/`. Copy that i
 <kumara-game style="height: 700px"></kumara-game>
 ```
 
-It fills the box it's given, so give it a height, and follows the light or dark setting. The `index.html` in the folder plays it on a page of its own. `icon.svg` and `apple-touch-icon.png` are the game's icons, for your pages to use. It has no sounds and stores nothing yet.
+It fills the box it's given, so give it a height, and follows the light or dark setting. The `index.html` in the folder plays it on a page of its own. `icon.svg` and `apple-touch-icon.png` are the game's icons, for your pages to use. It has no sounds yet.
+
+It keeps the game being played and the last choices in `localStorage`, under keys that start with `kumara:`. It loads its list of words from its own folder, and nothing from anywhere else.
 
 ### Your name or logo
 
@@ -29,4 +31,4 @@ Set `byline`, `byline-logo` or both, and the start screen shows them under the g
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except for the word list. It is made by `scripts/words.mjs` from Kevin Atkinson's [SCOWL](https://wordlist.aspell.net/), under [its own terms](LICENSE-words), and the ENABLE list, which is in the public domain. Keep that file with the game.

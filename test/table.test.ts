@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { joined } from '../src/grid.ts';
 import { mixes } from '../src/mix.ts';
-import { joined, Table, type Delivery, type Move, type Placed } from '../src/table.ts';
+import { Table, type Delivery, type Move, type Placed } from '../src/table.ts';
 
 const options = { english: 'us', length: 'full' } as const;
 const start = (seed = 1, players = 2): Table => Table.start(options, players, seed, 0);
