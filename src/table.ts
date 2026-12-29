@@ -1,5 +1,5 @@
 import { joined, type Letter } from './grid.ts';
-import { mixes, type Length } from './mix.ts';
+import { bagFor, mixes, type Length } from './mix.ts';
 import { seeded, shuffle } from './random.ts';
 import type { English } from './words.ts';
 
@@ -21,13 +21,15 @@ export type Move =
 /** A grid that everyone may see, at the end */
 export interface Shown { readonly grid: ReadonlyArray<readonly [letter: string, x: number, y: number]>, readonly loose: string }
 
-/** What the table tells a player. The bag is only ever how many letters are in it. */
+/** What the table tells a player. The bag is only ever how many letters are in it, and players are the numbers of those playing. */
 export type News =
-  | { readonly type: 'start', readonly player: number, readonly players: number, readonly options: Options, readonly letters: readonly Letter[], readonly bag: number }
+  | { readonly type: 'start', readonly player: number, readonly players: readonly number[], readonly options: Options, readonly letters: readonly Letter[], readonly bag: number }
   /** Someone dug, so each player drew one */
   | { readonly type: 'dug', readonly by: number, readonly letters: readonly Letter[], readonly bag: number }
   /** Someone put a letter back. Only they are told which, and what they drew. */
   | { readonly type: 'replanted', readonly by: number, readonly lost?: number, readonly letters: readonly Letter[], readonly bag: number }
+  /** Someone's gone for good, and the rest play on. Their letters went back in the bag. */
+  | { readonly type: 'left', readonly player: number, readonly players: readonly number[], readonly bag: number }
   | { readonly type: 'shape', readonly player: number, readonly squares: ReadonlyArray<readonly [x: number, y: number]>, readonly left: number }
   | { readonly type: 'over', readonly winner: number, readonly seconds: number, /** the winner's, unless they won because someone left */ readonly shown: Shown | null }
   | { readonly type: 'shown', readonly player: number, readonly shown: Shown };
@@ -42,6 +44,8 @@ export interface TableState {
   seed: number;
   bag: string[];
   hands: Letter[][];
+  /** Those with a hand who aren't playing: they left, or weren't there when it started */
+  out?: number[];
   /** The id of the next letter drawn */
   next: number;
   winner: number | null;
@@ -62,30 +66,33 @@ export class Table {
     this.state = state;
   }
 
-  static start (options: Options, players: number, seed: number, now: number): Table {
-    const { letters, hand } = mixes[options.length];
-    const table = new Table({
-      options, started: now, seed, bag: shuffle([...letters], seeded(seed)), hands: Array.from({ length: players }, () => []), next: 0, winner: null
-    });
+  /** Deals to this many, but for the numbers that are out, so that players can keep the numbers they have in a room */
+  static start (options: Options, players: number, seed: number, now: number, out: readonly number[] = []): Table {
+    const bag = shuffle(bagFor(options.length, players - out.length), seeded(seed));
+    const table = new Table({ options, started: now, seed, bag, hands: Array.from({ length: players }, () => []), out: [...out], next: 0, winner: null });
     table.random(); // moves on from the seed that shuffled it
-    table.state.hands.forEach((_, player) => { table.draw(player, hand); });
+    table.players.forEach((player) => { table.draw(player, mixes[options.length].hand); });
     return table;
   }
 
-  get players (): number {
-    return this.state.hands.length;
+  /** The numbers of those playing */
+  get players (): number[] {
+    const { hands, out = [] } = this.state;
+    return [...hands.keys()].filter((player) => !out.includes(player));
   }
 
   /** What to tell everyone as it starts */
   opening (): Delivery[] {
     const { options, hands, bag } = this.state;
-    return hands.map((letters, player) =>
-      ({ to: player, news: { type: 'start', player, players: this.players, options, letters: [...letters], bag: bag.length } }));
+    return this.tell((player) => ({ type: 'start', player, players: this.players, options, letters: [...hands[player]], bag: bag.length }));
   }
 
   /** Makes a move, and returns what to tell each player */
   move (player: number, move: Move, now: number): Delivery[] {
     const { state } = this;
+    if (!this.players.includes(player)) {
+      return [];
+    }
     if (state.winner !== null) {
       return move.type === 'show' && (player !== state.winner || state.left === true) && this.holds(player, move.grid)
         ? this.tell(() => ({ type: 'shown', player, shown: this.shown(player, move.grid) }))
@@ -104,13 +111,20 @@ export class Table {
     }
   }
 
-  /** Someone's gone for good, so the other wins. With more than two players the rest would play on, but there aren't yet. */
+  /** Someone's gone for good. Their letters go back in the bag and the rest play on, but if there's only one, they win. */
   resign (player: number, now: number): Delivery[] {
     const { state } = this;
-    if (state.winner !== null) {
+    if (state.winner !== null || !this.players.includes(player)) {
       return [];
     }
-    const winner = state.hands.findIndex((_, other) => other !== player);
+    const [winner, ...more] = this.players.filter((other) => other !== player);
+    if (more.length > 0) {
+      state.out = [...state.out ?? [], player];
+      state.bag = shuffle([...state.bag, ...state.hands[player].map(({ letter }) => letter)], seeded(state.seed));
+      this.random(); // moves on from the seed that shuffled it
+      state.hands[player] = [];
+      return this.tell(() => ({ type: 'left', player, players: this.players, bag: state.bag.length }));
+    }
     state.winner = winner;
     state.left = true;
     return this.tell(() => ({ type: 'over', winner, seconds: (now - state.started) / 1000, shown: null }));
@@ -121,12 +135,12 @@ export class Table {
     if (grid.length !== state.hands[player].length || !this.holds(player, grid) || !joined(grid.map(([, x, y]) => ({ x, y })))) {
       return [];
     }
-    if (state.bag.length < this.players) {
+    if (state.bag.length < this.players.length) {
       state.winner = player;
       return this.tell(() => ({ type: 'over', winner: player, seconds: (now - state.started) / 1000, shown: this.shown(player, grid) }));
     }
-    const drawn = state.hands.map((_, to) => this.draw(to, 1));
-    return this.tell((to) => ({ type: 'dug', by: player, letters: drawn[to], bag: state.bag.length }));
+    const drawn = new Map(this.players.map((to) => [to, this.draw(to, 1)]));
+    return this.tell((to) => ({ type: 'dug', by: player, letters: drawn.get(to) ?? [], bag: state.bag.length }));
   }
 
   private replant (player: number, id: number): Delivery[] {
@@ -155,7 +169,7 @@ export class Table {
   }
 
   private tell (news: (to: number) => News): Delivery[] {
-    return this.state.hands.map((_, to) => ({ to, news: news(to) }));
+    return this.players.map((to) => ({ to, news: news(to) }));
   }
 
   /** Whether each of these is the player's, once, on a square of its own */

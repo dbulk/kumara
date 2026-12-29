@@ -92,29 +92,32 @@ header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
     repeating-linear-gradient(45deg, var(--weave) 0 var(--strands), var(--weave-2) 0 calc(2 * var(--strands)));
 }
 .tray.over { box-shadow: inset 0 0 0 calc(3 * var(--px)) var(--mark); }
-/* The other grid. What's under it can still be reached. */
+/* The other grids. What's under them can still be reached. */
+.peeks { --skin: var(--orange); position: absolute; z-index: 2; top: calc(8 * var(--px)); left: calc(8 * var(--px)); display: flex; gap: calc(4 * var(--px)); pointer-events: none; }
 .peek {
-  position: absolute;
-  z-index: 2;
-  top: calc(8 * var(--px));
-  left: calc(8 * var(--px));
   width: calc(100 * var(--px));
   padding: calc(4 * var(--px));
   border-radius: calc(6 * var(--px));
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   font-size: calc(12 * var(--px));
   text-align: center;
-  pointer-events: none;
 }
-.peek svg { display: block; width: 100%; height: calc(76 * var(--px)); fill: var(--orange); }
+.peek svg { display: block; width: 100%; height: calc(76 * var(--px)); fill: var(--skin); }
 .peek p { margin: calc(3 * var(--px)) 0 0; }
+.peek .name { font-weight: 600; }
+.peek .name + p { margin: 0; }
+/* More than one share the room that one has, or near enough */
+.peek:not(:only-child) { width: calc(62 * var(--px)); }
+.peek:not(:only-child) svg { height: calc(54 * var(--px)); }
 
-/* Both grids at the end: side by side, or one at a time to swipe between on a phone held upright */
+/* All the grids at the end: side by side, or one at a time to swipe between on a phone held upright */
 dialog:has(.finals) { width: min(calc(860 * var(--px)), calc(100% - calc(16 * var(--px)))); padding: calc(10 * var(--px)); }
 dialog .finals { display: flex; gap: calc(12 * var(--px)); margin-bottom: calc(14 * var(--px)); overflow-x: auto; scroll-snap-type: x mandatory; }
-.finals figure { flex: 1 0 0; min-width: 0; margin: 0; scroll-snap-align: center; }
+/* What it's over is always dark */
+.finals { --red: #96384f; --purple: #704064; --gold: #a07333; --orange: #b5562d; }
+.finals figure { --skin: var(--red); flex: 1 0 calc(190 * var(--px)); min-width: 0; margin: 0; scroll-snap-align: center; }
 .finals figcaption { font-weight: 600; }
-.finals svg { display: block; width: 100%; height: min(46cqh, calc(420 * var(--px))); margin: calc(6 * var(--px)) 0; fill: #96384f; }
+.finals svg { display: block; width: 100%; height: min(46cqh, calc(420 * var(--px))); margin: calc(6 * var(--px)) 0; fill: var(--skin); }
 .finals text { fill: var(--letter); font: 700 .72px system-ui, sans-serif; text-anchor: middle; }
 .finals p { margin: 0; font-size: calc(14 * var(--px)); }
 @container (max-width: 600px) { .finals figure { flex-basis: 88%; } }
@@ -148,7 +151,10 @@ dialog .finals { display: flex; gap: calc(12 * var(--px)); margin-bottom: calc(1
 }
 @keyframes message { 0% { opacity: 0; } 8%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 .views { position: absolute; z-index: 2; top: calc(8 * var(--px)); left: calc(116 * var(--px)); display: flex; gap: calc(6 * var(--px)); }
+.board:has(.peek:nth-child(2)) .views { left: calc(144 * var(--px)); }
+.board:has(.peek:nth-child(3)) .views { left: calc(210 * var(--px)); }
 .views button { opacity: .85; }
+@container (max-width: 350px) { .board:has(.peek:nth-child(3)) .views { top: calc(112 * var(--px)); left: calc(8 * var(--px)); } }
 @media (pointer: coarse) { .zoom { display: none; } } /* fingers pinch */
 
 /* These are put in place with a transform, and --size is a square's or a letter's width */
@@ -233,6 +239,7 @@ dialog .finals { display: flex; gap: calc(12 * var(--px)); margin-bottom: calc(1
 .options .choices { display: flex; gap: calc(6 * var(--px)); }
 .options { row-gap: calc(4 * var(--px)); }
 .start .options button { min-height: calc(38 * var(--px)); }
+@container (max-height: 600px) { .start .options { row-gap: calc(3 * var(--px)); } .start .options button { min-height: calc(32 * var(--px)); } }
 
 /* A phone held sideways: the header is above the tray, beside the board */
 @container (orientation: landscape) and (max-height: 500px) {

@@ -7,7 +7,7 @@ import { Clock } from './clock.ts';
 import { Grid } from './grid.ts';
 import { Online, type Room, type Rooms } from './online.ts';
 import { Choices } from './options.ts';
-import { finalGrid, Peek } from './pictures.ts';
+import { finalGrid, NAMES, Peeks } from './pictures.ts';
 import { Rival } from './rival.ts';
 import type { RoomNews, SyncNews } from './room.ts';
 import { LocalTable, type Seat } from './seat.ts';
@@ -23,7 +23,8 @@ interface Game {
   readonly seat: Seat;
   readonly grid: Grid;
   player: number;
-  players: number;
+  /** The numbers of those playing, with this one */
+  players: readonly number[];
   bag: number;
   over: boolean;
 }
@@ -67,7 +68,7 @@ class KumaraGame extends Shell {
     onReplant: (id) => { this.game?.seat.send({ type: 'replant', id }); }
   });
   private readonly bag = el('p', { className: 'bag' });
-  private readonly peek = new Peek();
+  private readonly peeks = new Peeks();
   private readonly finals = el('div', { className: 'finals', tabIndex: 0 });
   /** Says when the other wants to play again */
   private readonly again = el('p', { className: 'again', role: 'status' });
@@ -81,6 +82,7 @@ class KumaraGame extends Shell {
   private local: LocalTable | null = null;
   private clock = new Clock();
   private rival: Rival | null = null;
+  /** What was last seen of the simulated player's grid */
   private shape: Shape = { squares: [], left: 0 };
   private winner = 0;
   /** Until the words have loaded, as it can't play without them */
@@ -92,7 +94,9 @@ class KumaraGame extends Shell {
   /** What the dialog's button does, once it has closed */
   private onContinue: (() => void) | null = null;
   /** Which of the room's dialogs is open, as opening it again would lose a click on it */
-  private asking: 'invite' | 'start' | null = null;
+  private asking: string | null = null;
+  /** Whether Start was pressed for a game in the room, which may not have heard yet */
+  private pressed = false;
 
   constructor () {
     super({
@@ -101,7 +105,7 @@ class KumaraGame extends Shell {
       styles
     });
     this.page.prepend(this.board.element); // before the header, which goes over it on a phone held sideways
-    this.board.element.append(this.peek.element);
+    this.board.element.append(this.peeks.element);
     this.page.querySelector('header h1')?.after(this.bag);
     this.sizes.observe(this.board.element);
     // A game with a friend goes on, so nothing pauses it, and the button only opens a dialog
@@ -110,7 +114,7 @@ class KumaraGame extends Shell {
       if (this.online === null) {
         pause();
       } else if (event === undefined && this.state === 'playing') {
-        this.interrupt('Still going', ['A game with a friend doesn’t stop. Menu leaves it.'], 'Back to It');
+        this.interrupt('Still going', ['A game with friends doesn’t stop. Menu leaves it.'], 'Back to It');
       }
     };
     Object.assign(this, { pause: pauseOnline });
@@ -143,7 +147,7 @@ class KumaraGame extends Shell {
   protected newGame (): void {
     if (this.online !== null) { // Play Again
       this.clearTable();
-      this.online.send({ type: 'ready', ready: true });
+      this.getReady(true);
       return;
     }
     if (this.hosted !== undefined && this.picker.chosen.friend) {
@@ -211,7 +215,7 @@ class KumaraGame extends Shell {
       'Race to build a crossword from your letters. Every run of two or more, across and down, has to be a word. There are no turns.',
       'When all your letters are in place, Dig! That’s when the words are checked. Then everyone draws a letter. When there are too few left to go around, the next to finish wins.',
       'Stuck with a letter? Tap it and then Replant, or drag it there. It goes back in the bag, and you draw three.',
-      'The small picture is the shape of the other grid when someone last dug.',
+      'The small pictures are the shapes of the other grids when someone last dug.',
       'Drag a letter, or tap it and then a square. To move a word, tap one of its letters, then drag the round handle at its start. Pinch to zoom.',
       'With a keyboard, move with the arrows and type. Words go the way of the last arrow. Enter digs, and Shift with a letter replants it.'
     ];
@@ -264,7 +268,8 @@ class KumaraGame extends Shell {
       const { options, player, players, bag, letters } = news;
       this.game = { options, seat, player, players, bag, grid: new Grid(letters), over: false };
       this.board.show(this.game.grid);
-      this.showShape({ squares: [], left: letters.length });
+      this.pressed = false;
+      this.showShapes(this.game);
       this.refresh();
       this.save();
       return;
@@ -293,11 +298,18 @@ class KumaraGame extends Shell {
           game.seat.send({ type: 'shape', squares: placed.map(([, x, y]) => [x, y]), left: game.grid.letters.length - placed.length });
         }
         if (news.type === 'dug' && news.by !== game.player) {
-          this.board.say(`They dug! You draw ${news.letters[0].letter}`);
+          this.board.say(`${this.nameOf(news.by) ?? 'They'} dug! You draw ${news.letters[0].letter}`);
         }
         break;
       case 'shape':
-        this.showShape(news);
+        this.showShape(news.player, news);
+        break;
+      case 'left':
+        game.players = news.players;
+        game.bag = news.bag;
+        this.peeks.keep(news.players);
+        this.refresh();
+        this.board.say(`${this.nameOf(news.player) ?? 'Someone'} has left the game`);
         break;
       case 'shown':
         this.showFinal(game, news.player, news.shown);
@@ -307,6 +319,8 @@ class KumaraGame extends Shell {
           break; // it's told again to one who comes back
         }
         game.over = true;
+        this.onContinue = null; // whatever was being asked, this goes over it
+        this.asking = null;
         const won = news.winner === game.player;
         this.board.notice(null);
         this.sound.play(won ? 'won' : 'lost');
@@ -318,7 +332,7 @@ class KumaraGame extends Shell {
         if (!won || news.shown === null) {
           game.seat.send({ type: 'show', grid: this.placed });
         }
-        const title = news.shown === null ? won ? 'They left, so you win' : 'You were away too long' : won ? 'Kūmara!' : 'They got there first';
+        const title = news.shown === null ? won ? `${this.isParty ? 'Everyone else' : 'They'} left, so you win` : 'You were away too long' : won ? 'Kūmara!' : `${this.nameOf(news.winner) ?? 'They'} got there first`;
         this.finish(title, { note: `It took ${duration(news.seconds)}.` });
         this.again.textContent = '';
         this.shadowRoot?.querySelector('dialog > .primary')?.before(this.finals, this.again); // the shell only takes text
@@ -330,11 +344,26 @@ class KumaraGame extends Shell {
 
   /** The winner's goes first */
   private showFinal (game: Game, player: number, shown: Shown): void {
-    const name = player === game.player ? 'You' : 'Them';
-    const picture = finalGrid(name, shown);
-    picture.dataset.player = name;
-    this.finals.querySelector(`[data-player=${name}]`)?.remove();
+    const name = this.nameOf(player);
+    const picture = finalGrid(player === game.player ? 'You' : name ?? 'Them', name, shown);
+    picture.dataset.player = String(player);
+    this.finals.querySelector(`[data-player="${player}"]`)?.remove();
     this.finals[player === this.winner ? 'prepend' : 'append'](picture);
+  }
+
+  /** Whether there can be more than two in the room */
+  private get isParty (): boolean {
+    return (this.online?.view?.players.length ?? 2) > 2;
+  }
+
+  /** Null when there are only two, as they're just you and them */
+  private nameOf (player: number): typeof NAMES[number] | null {
+    return this.isParty ? NAMES[player] : null;
+  }
+
+  private getReady (ready: boolean): void {
+    this.pressed = ready;
+    this.online?.send({ type: 'ready', ready });
   }
 
   /** Opens a room, for someone else to come to by its link */
@@ -344,11 +373,11 @@ class KumaraGame extends Shell {
     }
     this.opening = true;
     try {
-      const { english, length } = this.picker.chosen;
-      this.enterRoom(hosted, await hosted.create({ english, length }));
+      const { english, length, players } = this.picker.chosen;
+      this.enterRoom(hosted, await hosted.create({ english, length, players }));
     } catch {
       if (this.state !== 'title') {
-        this.sayAlone('No connection', 'A game with a friend couldn’t be opened.');
+        this.sayAlone('No connection', 'A game with friends couldn’t be opened.');
       }
     } finally {
       this.opening = false;
@@ -366,7 +395,7 @@ class KumaraGame extends Shell {
     } catch {
       saveRoom(null);
       if (rooms.invited !== null) {
-        this.sayAlone('That game has gone', 'It’s over, or someone else is playing it.');
+        this.sayAlone('That game has gone', 'It’s over, full, or already being played.');
       }
     }
   }
@@ -391,7 +420,10 @@ class KumaraGame extends Shell {
     const online: Online = new Online(rooms, room, {
       onnews: soon((news) => { this.hear(online, news); }),
       onroom: soon(() => { this.showRoom(); }),
-      onlost: soon((lost) => { this.board.notice(lost ? 'Connection lost. Getting back…' : null); }),
+      onlost: soon((lost) => {
+        this.pressed = false; // the room forgets, so it's asked again
+        this.board.notice(lost ? 'Connection lost. Getting back…' : null);
+      }),
       onfail: () => {
         this.leaveRoom();
         this.sayAlone('Connection lost', 'The game couldn’t be reached.');
@@ -420,6 +452,7 @@ class KumaraGame extends Shell {
       this.online = null;
       this.onContinue = null;
       this.asking = null;
+      this.pressed = false;
       saveRoom(null);
       this.clearTable();
       this.setPauseLabel('Pause');
@@ -431,7 +464,7 @@ class KumaraGame extends Shell {
     this.bag.textContent = '';
     this.board.notice(null);
     this.board.show(new Grid([]));
-    this.showShape({ squares: [], left: 0 });
+    this.peeks.keep([]);
   }
 
   /** The shell's own button, which is the last in the header */
@@ -446,30 +479,62 @@ class KumaraGame extends Shell {
     if (view === null || view === undefined) {
       return;
     }
-    const me = view.players[view.you];
-    const other = view.players.find((_, player) => player !== view.you) ?? null;
+    const { you, maker, players, options } = view;
+    const others = players.flatMap((seat, player) => seat === null || player === you ? [] : [{ ...seat, name: this.nameOf(player) ?? 'They' }]);
+    const here = others.filter((other) => other.here);
+    const names = (some: typeof others): string[] => some.map(({ name }) => name);
+    const party = this.isParty;
     if (view.playing) {
-      this.board.notice(other?.here === false ? 'They’ve dropped out, and have a minute to come back' : null);
+      const away = others.filter((other) => !other.here);
+      this.board.notice(away.length === 0 ? null
+        : party ? `${count(names(away), 'has', 'have')} dropped out, with a minute to come back` : 'They’ve dropped out, and have a minute to come back');
     } else if (this.state === 'over') {
-      this.again.textContent = other === null ? 'They’ve gone.' : other.ready ? 'They want to play again!' : '';
-    } else if (other === null || !other.here) {
+      const eager = here.filter(({ ready }) => ready);
+      this.again.textContent = here.length === 0 ? party ? 'Everyone else has gone.' : 'They’ve gone.'
+        : eager.length === 0 ? '' : party ? `${count(names(eager), 'wants', 'want')} to play again!` : 'They want to play again!';
+    } else if (here.length === 0) {
+      if (this.pressed || players[you]?.ready === true) {
+        this.getReady(false); // or the next to come would start it while the link is still showing
+      }
       if (this.asking !== 'invite') {
         this.showInvite(view);
       }
-    } else if (me?.ready === true) {
-      this.board.notice('Waiting for them to press Start');
-    } else if (this.asking !== 'start' && (this.asking !== null || this.state !== 'playing')) {
-      this.asking = 'start';
-      this.onContinue = () => { this.online?.send({ type: 'ready', ready: true }); };
-      this.interrupt('You’re both here', [`${describe(view.options)}. The first to use up the bag wins.`], 'Start');
+    } else if (this.pressed || players[you]?.ready === true) {
+      const slow = here.filter(({ ready }) => !ready);
+      const away = others.filter((other) => !other.here);
+      this.board.notice(!party ? 'Waiting for them to press Start'
+        : slow.length > 0 ? `Waiting for ${listed(names(slow))} to press Start`
+          : away.length > 0 ? `Waiting for ${listed(names(away))} to come back` : null);
+    } else {
+      const missing = players.length - here.length - 1;
+      const asking = `start ${here.length} ${you === maker}`; // opened again only if it says something else
+      if (this.asking === asking) {
+        return;
+      }
+      this.asking = asking;
+      this.onContinue = () => {
+        this.getReady(true);
+        this.showRoom();
+      };
+      const what = `${describe(options)}. The first to use up the bag wins.`;
+      if (!party) {
+        this.interrupt('You’re both here', [what], 'Start');
+        return;
+      }
+      const me = `You’re ${this.nameOf(you) ?? ''}.`;
+      if (missing === 0) {
+        this.interrupt('You’re all here', [`${me} ${what}`], 'Start');
+        return;
+      }
+      const how = you === maker ? 'Start without the rest, or send them this link:'
+        : `${maker === null ? 'Whoever opened the game' : this.nameOf(maker) ?? ''} can start it without the rest. This is the link for them:`;
+      this.interrupt(`${here.length + 1} of ${players.length} are here`, [`${me} ${what}`, how, linkBox(this.online?.link ?? '')], you === maker ? 'Start Now' : 'I’m Ready');
     }
   }
 
-  private showInvite ({ options }: RoomNews, copied = false): void {
+  private showInvite ({ options, players }: RoomNews, copied = false): void {
     this.asking = 'invite';
     const link = this.online?.link ?? '';
-    const box = el('input', { className: 'link', readOnly: true, value: link, ariaLabel: 'Link' });
-    box.addEventListener('focus', () => { box.select(); });
     this.onContinue = () => {
       const share = matchMedia('(pointer: coarse)').matches && typeof navigator.share === 'function' ? navigator.share({ url: link }) : navigator.clipboard?.writeText(link);
       share?.catch(() => {}); // the link is there to copy by hand
@@ -478,8 +543,11 @@ class KumaraGame extends Shell {
         this.showInvite(view, true);
       }
     };
-    this.interrupt('Play with a friend', [
-      copied ? 'It starts once they’ve opened the link and you’re both ready.' : `${describe(options)}. Send them this link:`, box
+    const many = players.length > 2;
+    this.interrupt(many ? 'Play with friends' : 'Play with a friend', [
+      !copied ? `${describe(options)}${many ? ` for ${players.length}` : ''}. Send them this link:`
+        : many ? 'You can start once someone has opened the link, or wait for everyone.' : 'It starts once they’ve opened the link and you’re both ready.',
+      linkBox(link)
     ], copied ? 'Copy Again' : 'Copy Link');
   }
 
@@ -505,6 +573,8 @@ class KumaraGame extends Shell {
         known.forEach((id) => { if (!ids.has(id)) { game.grid.remove(id); } });
         game.grid.add(letters.filter(({ id }) => !known.has(id)));
         game.bag = bag;
+        game.players = players;
+        this.peeks.keep(players);
         this.refresh();
         return;
       }
@@ -515,7 +585,7 @@ class KumaraGame extends Shell {
     this.game = { options, seat, player, players, bag, grid, over: false };
     this.board.show(grid);
     this.board.order = saved?.tray ?? [];
-    this.showShape({ squares: [], left: letters.length });
+    this.showShapes(this.game);
     this.refresh();
     if (this.state !== 'playing') {
       this.onContinue = null;
@@ -523,10 +593,15 @@ class KumaraGame extends Shell {
     }
   }
 
-  private showShape ({ squares, left }: Shape): void {
+  private showShape (player: number, { squares, left }: Shape): void {
     this.shape = { squares, left };
-    this.peek.element.hidden = this.game === null;
-    this.peek.show(squares, left);
+    this.peeks.show(player, this.nameOf(player), squares, left);
+  }
+
+  /** The others' grids before anything has been seen of them */
+  private showShapes ({ player, players, grid }: Game): void {
+    this.peeks.keep([]);
+    players.filter((other) => other !== player).forEach((other) => { this.showShape(other, { squares: [], left: grid.letters.length }); });
   }
 
   /** Shows what's changed besides the player's own moves */
@@ -536,7 +611,7 @@ class KumaraGame extends Shell {
       this.bag.textContent = `${game.bag} in the bag`;
       this.board.update({
         isWord: words === null ? null : (word) => words.has(word, game.options.english),
-        last: game.bag < game.players,
+        last: game.bag < game.players.length,
         canReplant: game.bag >= REPLANT_NEEDS
       });
     }
@@ -578,11 +653,12 @@ class KumaraGame extends Shell {
     placed.forEach(([id, x, y]) => { grid.move([id], { x, y }); });
     this.clock = new Clock(played);
     const local = new LocalTable(new Table(table), () => this.clock.now);
-    this.game = { options: table.options, seat: local.seats[PLAYER], player: PLAYER, players: table.hands.length, bag: table.bag.length, grid, over: false };
+    this.game = { options: table.options, seat: local.seats[PLAYER], player: PLAYER, players: [PLAYER, RIVAL], bag: table.bag.length, grid, over: false };
     this.sit(local, rival);
     this.board.show(grid);
     this.board.order = tray;
-    this.showShape(shape);
+    this.peeks.keep([]);
+    this.showShape(RIVAL, shape);
     this.refresh();
     this.seatRival();
     return true;
@@ -593,6 +669,16 @@ class KumaraGame extends Shell {
     const over = window.getComputedStyle(header).position === 'absolute';
     this.board.resize({ width: this.clientWidth, height: this.clientHeight }, over ? header.offsetHeight : 0);
   }
+}
+
+const listed = (names: readonly string[]): string => names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+/** Such as "Gold has" and "Gold and Red have" */
+const count = (names: readonly string[], one: string, more: string): string => `${listed(names)} ${names.length === 1 ? one : more}`;
+
+function linkBox (link: string): HTMLInputElement {
+  const box = el('input', { className: 'link', readOnly: true, value: link, ariaLabel: 'Link' });
+  box.addEventListener('focus', () => { box.select(); });
+  return box;
 }
 
 const describe = ({ english, length }: Options): string => `${english === 'us' ? 'US' : 'UK'} English, ${length === 'full' ? 'a full game' : 'a short game'}`;

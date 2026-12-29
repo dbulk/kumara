@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Play with up to three friends. The bag grows with the players, and each goes by a color of kūmara
+- Whoever opens a game for three or four can start it before everyone has come, and it goes on if someone leaves
+- After a game, a new friend can take the place of one who has gone
+- If the connection was lost while waiting to start, Start is offered again
+
 ## v0.1.0 - 2026-12-28
 
 - Build a crossword on a garden bed, by finger, mouse or keyboard, with letters cut into kūmara, kept in a kete
