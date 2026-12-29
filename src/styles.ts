@@ -69,6 +69,10 @@ header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
 .tile.loose { z-index: 3; }
 .tile.held { z-index: 4; cursor: grabbing; filter: drop-shadow(0 6px 5px rgb(0 0 0 / .35)); }
 .tile.selected::before { box-shadow: inset 0 0 0 max(2px, calc(var(--size) * .08)) var(--mark), 0 0 0 1px var(--mark); }
+.tile.swap::before {
+  background: color-mix(in srgb, var(--mark) 35%, var(--tile));
+  box-shadow: inset 0 0 0 max(2px, calc(var(--size) * .08)) var(--mark), 0 0 0 1px var(--mark);
+}
 .targets div { border: 2px solid var(--mark); border-radius: calc(var(--size) * .14); background: color-mix(in srgb, var(--mark) 25%, transparent); }
 .targets.blocked div { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 25%, transparent); }
 .cursor { z-index: 1; border: 2px solid var(--mark); border-radius: calc(var(--size) * .14); pointer-events: none; }

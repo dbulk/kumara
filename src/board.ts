@@ -69,13 +69,13 @@ export class Board {
     down: el('div', { className: 'handle down' })
   };
   private readonly digButton = el('button', { type: 'button', className: 'dig' });
-  private readonly fault = el('p');
-  private readonly finish = el('div', { className: 'finish', ariaLive: 'polite' }, this.fault, this.digButton);
+  private readonly loadingText = el('p', {}, 'Loading the words…');
+  private readonly finish = el('div', { className: 'finish' }, this.loadingText, this.digButton);
   private readonly replantButton = el('button', { type: 'button', className: 'replant' }, 'Replant');
   private readonly message = el('div', { className: 'message', role: 'status' });
   private readonly handlers: BoardHandlers;
   private status: Status = { isWord: null, last: false, canReplant: false };
-  /** Null while there are letters in the tray */
+  /** What was wrong at the last dig, until a letter moves */
   private faults: Faults | null = null;
   private readonly tiles = new Map<number, HTMLElement>();
   private spots = new Map<number, Spot>();
@@ -136,6 +136,7 @@ export class Board {
     this.cursor = { x: 0, y: 0 };
     this.direction = 'across';
     this.typing = false;
+    this.faults = null;
     this.tray.ids = [];
     this.tiles.forEach((tile) => { tile.remove(); });
     this.tiles.clear();
@@ -167,11 +168,25 @@ export class Board {
     this.message.replaceChildren(el('span', {}, text));
   }
 
-  /** Digs, if everything's in place */
+  /** Digs, or shows why not. Nothing says a word is wrong before this. */
   dig (): void {
-    if (this.ready) {
-      this.handlers.onDig();
+    const { grid, status: { isWord } } = this;
+    if (grid === undefined || isWord === null) {
+      return;
     }
+    if (this.tray.ids.length > 0) {
+      this.say('Place all your letters first');
+      return;
+    }
+    const faults = check(grid, isWord);
+    if (faults.joined && faults.wrong.length === 0) {
+      this.handlers.onDig();
+      return;
+    }
+    this.faults = faults;
+    const words = [...new Set(faults.wrong.map((run) => grid.spell(run)))];
+    this.say(words.length > 1 ? `Not words: ${words.join(', ')}` : words.length === 1 ? `${words[0]} isn’t a word` : 'Join all the letters up');
+    this.draw();
   }
 
   /** The order of the loose letters, for a saved game */
@@ -182,10 +197,6 @@ export class Board {
   set order (ids: readonly number[]) {
     this.tray.ids = [...ids];
     this.change(() => {});
-  }
-
-  private get ready (): boolean {
-    return this.faults !== null && this.faults.joined && this.faults.wrong.length === 0;
   }
 
   private replant (id: number): void {
@@ -343,9 +354,13 @@ export class Board {
     const held = this.dragging?.held.ids ?? [];
     action();
     this.arrange();
-    this.inspect();
+    this.showDig();
+    const moved = letters?.some(({ id }) => this.grid?.where(id) !== squares.get(id)) === true;
+    if (moved || this.tray.ids.length > 0) {
+      this.faults = null;
+    }
     this.draw();
-    if (letters?.some(({ id }) => this.grid?.where(id) !== squares.get(id)) === true) {
+    if (moved) {
       this.handlers.onChange();
     }
     if (reducedMotion()) {
@@ -374,19 +389,13 @@ export class Board {
     this.layout = layTray(this.tray.ids.length, board, this.sideways, this.unit, this.header);
   }
 
-  /** Once every letter is on the grid, sees whether it's right. Until then a half-made word would always be wrong. */
-  private inspect (): void {
-    const { grid, status: { isWord, last } } = this;
-    this.faults = grid === undefined || isWord === null || this.tray.ids.length > 0 ? null : check(grid, isWord);
+  /** Dig is in the tray's place once that's empty */
+  private showDig (): void {
+    const { isWord, last } = this.status;
     this.finish.hidden = this.tray.ids.length > 0;
-    this.digButton.hidden = !this.ready;
+    this.digButton.hidden = isWord === null;
     this.digButton.textContent = last ? 'Kūmara!' : 'Dig!';
-    const words = [...new Set(this.faults?.wrong.map((run) => grid?.spell(run) ?? ''))];
-    this.fault.hidden = this.ready;
-    this.fault.textContent = isWord === null ? 'Loading the words…'
-      : words.length > 1 ? `Not words: ${words.join(', ')}`
-      : words.length === 1 ? `${words[0]} isn’t a word`
-      : 'Join all the letters up';
+    this.loadingText.hidden = isWord !== null;
   }
 
   private draw (): void {
@@ -415,7 +424,7 @@ export class Board {
       });
     }
     this.spots = spots;
-    const swap = this.dragging === null ? undefined : this.swapWith(this.dragging, grid);
+    const swap = this.dragging === null ? undefined : this.displaced(this.dragging, grid);
     for (const [id, tile] of this.tiles) {
       const spot = spots.get(id);
       if (spot !== undefined) {
@@ -423,7 +432,8 @@ export class Board {
         tile.classList.toggle('loose', grid.where(id) === undefined);
         tile.classList.toggle('held', held.includes(id));
         tile.classList.toggle('wrong', this.faults?.wrong.some((run) => run.includes(id)) === true);
-        tile.classList.toggle('selected', this.selected.includes(id) || id === swap);
+        tile.classList.toggle('selected', this.selected.includes(id));
+        tile.classList.toggle('swap', id === swap);
       }
     }
     this.replantButton.ariaDisabled = String(!this.status.canReplant);
@@ -486,6 +496,13 @@ export class Board {
     const [id] = drag.held.ids;
     const other = this.dropAt(drag) === 'tray' && grid.where(id) === undefined ? this.looseAt(this.aim(drag)) : undefined;
     return other === id ? undefined : other;
+  }
+
+  /** The letter that would make way if the one being dragged were dropped now */
+  private displaced (drag: Drag, grid: Grid): number | undefined {
+    const over = this.dropAt(drag);
+    const other = over === null || typeof over === 'string' || drag.held.ids.length > 1 ? this.swapWith(drag, grid) : grid.at(over);
+    return other === drag.held.ids[0] ? undefined : other;
   }
 
   private hold (ids: readonly number[]): Held | null {

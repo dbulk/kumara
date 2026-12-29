@@ -100,13 +100,18 @@ test('with all the letters in words, digging draws another', async () => {
   assert.equal(bag(element), '2 in the bag');
 });
 
-test('what is not a word is marked, and cannot be dug with', async () => {
+const message = (element: Kumara): string => find(element, '.message')[0].textContent ?? '';
+
+test('words are only checked at the dig, and stay marked until a letter moves', async () => {
   const element = await deal('CTA', 'EES');
   type('cta');
+  assert.equal(find(element, '.tile.wrong').length, 0);
+  look(element).click('Dig!');
   assert.equal(find(element, '.tile.wrong').length, 3);
-  assert.match(find(element, '.finish')[0].textContent ?? '', /CTA isn’t a word/);
-  press('Enter');
+  assert.equal(message(element), 'CTA isn’t a word');
   assert.equal(bag(element), '3 in the bag');
+  press('Backspace');
+  assert.equal(find(element, '.tile.wrong').length, 0);
 });
 
 test('letters that are not joined up cannot be dug with', async () => {
@@ -114,7 +119,9 @@ test('letters that are not joined up cannot be dug with', async () => {
   type('at');
   press('ArrowRight');
   type('on');
-  assert.match(find(element, '.finish')[0].textContent ?? '', /Join all the letters up/);
+  press('Enter');
+  assert.equal(message(element), 'Join all the letters up');
+  assert.equal(bag(element), '3 in the bag');
 });
 
 test('replanting puts a letter back for three', async () => {

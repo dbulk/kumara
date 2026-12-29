@@ -100,7 +100,7 @@ class KumaraGame extends Shell {
   protected helpContent (): Content {
     return [
       'Build a crossword from your letters. Every run of two or more, across and down, has to be a word. There are no turns.',
-      'When all your letters are in place, Dig! for another. Use up the bag to win.',
+      'When all your letters are in place, Dig! for another. That’s when the words are checked. Use up the bag to win.',
       'Stuck with a letter? Tap it and then Replant, or drag it there. It goes back in the bag, and you draw three.',
       'Drag a letter, or tap it and then a square. To move a word, tap one of its letters, then drag the round handle at its start. Pinch to zoom.',
       'With a keyboard, move with the arrows and type. Words go the way of the last arrow. Enter digs, and Shift with a letter replants it.'
