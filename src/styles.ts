@@ -1,11 +1,12 @@
 import { SIDE } from './tray.ts';
 
 export default `
-:host { --board: #eceef0; --square: #d9dcdf; --tray: #cfd3d7; --tile: #fbfbfb; --edge: #8d9399; --mark: #2f6fbd; --bad: #c0392b; }
+:host { --board: #eceef0; --square: #d9dcdf; --tray: #cfd3d7; --tile: #fbfbfb; --edge: #8d9399; --mark: #2f6fbd; --bad: #c0392b; --go: #2e7d43; }
 @media (prefers-color-scheme: dark) {
-  :host { --board: #1f2123; --square: #2c2f32; --tray: #34383c; --tile: #5a6066; --edge: #101112; --mark: #7db4f0; --bad: #ff8375; }
+  :host { --board: #1f2123; --square: #2c2f32; --tray: #34383c; --tile: #5a6066; --edge: #101112; --mark: #7db4f0; --bad: #ff8375; --go: #3f9a58; }
 }
 .page { position: relative; display: flex; flex-direction: column; height: 100%; }
+header .bag { margin: 0; opacity: .8; font-variant-numeric: tabular-nums; }
 header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
 .board {
   position: relative;
@@ -26,6 +27,21 @@ header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
 }
 .tray { position: absolute; z-index: 2; background: var(--tray); }
 .tray.over { box-shadow: inset 0 0 0 calc(3 * var(--px)) var(--mark); }
+.finish { height: 100%; display: flex; align-items: center; justify-content: center; padding: 0 calc(10 * var(--px)); text-align: center; }
+.finish p { margin: 0; }
+.dig { width: min(calc(180 * var(--px)), 100%); min-height: calc(46 * var(--px)); background: var(--go); color: #fff; font-size: calc(22 * var(--px)); }
+.replant { position: absolute; z-index: 2; top: calc(8 * var(--px)); right: calc(8 * var(--px)); min-height: calc(44 * var(--px)); }
+.replant.over { outline: calc(3 * var(--px)) solid var(--mark); }
+.message { position: absolute; z-index: 5; top: calc(60 * var(--px)); left: 0; right: 0; text-align: center; pointer-events: none; }
+.message span {
+  display: inline-block;
+  padding: calc(6 * var(--px)) calc(14 * var(--px));
+  border-radius: calc(20 * var(--px));
+  background: var(--fg);
+  color: var(--bg);
+  animation: message 2.6s both;
+}
+@keyframes message { 0% { opacity: 0; } 8%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 .views { position: absolute; z-index: 2; top: calc(8 * var(--px)); left: calc(8 * var(--px)); display: flex; gap: calc(6 * var(--px)); }
 .views button { opacity: .85; }
 @media (pointer: coarse) { .zoom { display: none; } } /* fingers pinch */
@@ -53,6 +69,10 @@ header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
 .tile.loose { z-index: 3; }
 .tile.held { z-index: 4; cursor: grabbing; filter: drop-shadow(0 6px 5px rgb(0 0 0 / .35)); }
 .tile.selected::before { box-shadow: inset 0 0 0 max(2px, calc(var(--size) * .08)) var(--mark), 0 0 0 1px var(--mark); }
+.tile.swap::before {
+  background: color-mix(in srgb, var(--mark) 35%, var(--tile));
+  box-shadow: inset 0 0 0 max(2px, calc(var(--size) * .08)) var(--mark), 0 0 0 1px var(--mark);
+}
 .targets div { border: 2px solid var(--mark); border-radius: calc(var(--size) * .14); background: color-mix(in srgb, var(--mark) 25%, transparent); }
 .targets.blocked div { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 25%, transparent); }
 .cursor { z-index: 1; border: 2px solid var(--mark); border-radius: calc(var(--size) * .14); pointer-events: none; }
@@ -67,6 +87,9 @@ header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
   translate: 2px -50%;
 }
 .cursor.down::after { top: 100%; left: 50%; border-color: var(--mark) transparent transparent; translate: -50% 2px; }
+.tile.wrong::before { color: var(--bad); box-shadow: inset 0 0 0 2px var(--bad), 0 0 0 1px var(--bad); }
+/* No thinking while it's paused */
+.board.covered :is(.tile, .handle, .cursor, .finish) { visibility: hidden; }
 /* Moves a whole word */
 .handle { z-index: 1; display: grid; place-items: center; cursor: grab; }
 .handle::before {
@@ -79,10 +102,15 @@ header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
 @media (prefers-color-scheme: dark) { .handle::before { background-image: radial-gradient(circle, #111 1.5px, transparent 2px); } }
 
 @container (max-width: 700px) { header h1 { font-size: calc(18 * var(--px)); } }
+/* On the start screen. Each choice keeps to a line, or they share one if there's room. */
+.options { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(6 * var(--px)) calc(24 * var(--px)); }
+.options .choices { display: flex; gap: calc(6 * var(--px)); }
+
 /* A phone held sideways: the header is above the tray, beside the board */
 @container (orientation: landscape) and (max-height: 500px) {
-  .page > header { position: absolute; top: 0; right: 0; width: calc(${SIDE} * var(--px)); justify-content: flex-end; background: var(--tray); }
+  .page > header { position: absolute; top: 0; right: 0; width: calc(${SIDE} * var(--px)); background: var(--tray); }
   .page > header h1 { display: none; }
-  .page > header button { flex: 1; }
+  .page > header .bag { flex: 1; font-size: calc(14 * var(--px)); }
+  .replant { right: calc(${SIDE + 8} * var(--px)); }
 }
 `;

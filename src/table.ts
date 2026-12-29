@@ -1,4 +1,4 @@
-import type { Letter, Square } from './grid.ts';
+import { joined, type Letter } from './grid.ts';
 import { mixes, type Length } from './mix.ts';
 import { seeded, shuffle } from './random.ts';
 import type { English } from './words.ts';
@@ -160,21 +160,4 @@ export class Table {
     });
     return { grid: placed, loose: [...letters.values()].join('') };
   }
-}
-
-/** Whether every square can be reached from every other */
-export function joined (squares: readonly Square[]): boolean {
-  const left = new Map(squares.map((square) => [`${square.x},${square.y}`, square]));
-  const found = squares.slice(0, 1);
-  found.forEach(({ x, y }) => { left.delete(`${x},${y}`); });
-  for (let square = found.pop(); square !== undefined; square = found.pop()) {
-    for (const [x, y] of [[square.x + 1, square.y], [square.x - 1, square.y], [square.x, square.y + 1], [square.x, square.y - 1]]) {
-      const next = left.get(`${x},${y}`);
-      if (next !== undefined) {
-        left.delete(`${x},${y}`);
-        found.push(next);
-      }
-    }
-  }
-  return left.size === 0;
 }

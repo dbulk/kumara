@@ -1,6 +1,6 @@
 import { el, reducedMotion } from '@dbulk/game-shell';
 import { Gestures } from './gestures.ts';
-import { step, type Direction, type Grid, type Square } from './grid.ts';
+import { check, step, type Direction, type Faults, type Grid, type Square } from './grid.ts';
 import { layTray, slotAt, slotCorner, Tray, type TrayLayout } from './tray.ts';
 import { inside, View, type Box, type Point } from './view.ts';
 
@@ -36,6 +36,22 @@ const arrows: Partial<Record<string, [Direction, number]>> = {
   ArrowRight: ['across', 1]
 };
 
+export interface BoardHandlers {
+  /** The player moved a letter */
+  readonly onChange: () => void;
+  readonly onDig: () => void;
+  readonly onReplant: (id: number) => void;
+}
+
+/** What the board needs to know of the game */
+export interface Status {
+  /** Null until the words have loaded */
+  readonly isWord: ((word: string) => boolean) | null;
+  /** Whether the next dig wins */
+  readonly last: boolean;
+  readonly canReplant: boolean;
+}
+
 /** Draws a grid with the tray of loose letters over its edge, and lets the player move them */
 export class Board {
   readonly element = el('div', { className: 'board', role: 'group', ariaLabel: 'Your letters' });
@@ -52,6 +68,15 @@ export class Board {
     across: el('div', { className: 'handle across' }),
     down: el('div', { className: 'handle down' })
   };
+  private readonly digButton = el('button', { type: 'button', className: 'dig' });
+  private readonly loadingText = el('p', {}, 'Loading the words…');
+  private readonly finish = el('div', { className: 'finish' }, this.loadingText, this.digButton);
+  private readonly replantButton = el('button', { type: 'button', className: 'replant' }, 'Replant');
+  private readonly message = el('div', { className: 'message', role: 'status' });
+  private readonly handlers: BoardHandlers;
+  private status: Status = { isWord: null, last: false, canReplant: false };
+  /** What was wrong at the last dig, until a letter moves */
+  private faults: Faults | null = null;
   private readonly tiles = new Map<number, HTMLElement>();
   private spots = new Map<number, Spot>();
 
@@ -69,7 +94,18 @@ export class Board {
   private dragging: Drag | null = null;
   private frame = 0;
 
-  constructor () {
+  constructor (handlers: BoardHandlers) {
+    this.handlers = handlers;
+    this.panel.append(this.finish);
+    this.digButton.addEventListener('click', () => { this.dig(); });
+    this.replantButton.addEventListener('click', () => {
+      this.replantButton.blur();
+      if (this.selected.length === 1) {
+        this.replant(this.selected[0]);
+      } else {
+        this.say('Tap a letter first, or drag it here');
+      }
+    });
     const zoom = (factor: number) => (): void => {
       this.view.zoom(factor, middle(this.room));
       this.draw();
@@ -80,7 +116,7 @@ export class Board {
       viewButton('Fit', 'Fit', () => { this.fit(); })
     ];
     this.element.append(this.squares, this.targets, this.cursorBox, this.handles.across, this.handles.down, this.panel,
-      el('div', { className: 'views' }, ...buttons));
+      el('div', { className: 'views' }, ...buttons), this.replantButton, this.message);
     this.gestures = new Gestures<Held>(this.element, {
       find: this.find,
       tap: this.tap,
@@ -100,17 +136,94 @@ export class Board {
     this.cursor = { x: 0, y: 0 };
     this.direction = 'across';
     this.typing = false;
+    this.faults = null;
     this.tray.ids = [];
     this.tiles.forEach((tile) => { tile.remove(); });
     this.tiles.clear();
-    for (const { id, letter } of grid.letters) {
+    this.message.replaceChildren();
+    this.matchTiles(grid);
+    this.arrange();
+    this.fit();
+  }
+
+  /** Call when letters were drawn or put back, or the status changed. What's being dragged stays in hand. */
+  update (status: Status): void {
+    this.status = status;
+    const { grid } = this;
+    if (grid === undefined) {
+      return;
+    }
+    const drawn = this.matchTiles(grid);
+    this.change(() => {});
+    if (!reducedMotion()) {
+      drawn.forEach((tile) => {
+        const at = tile.style.transform;
+        tile.animate?.([{ transform: `${at} scale(0)` }, { transform: `${at} scale(1.15)`, offset: 0.7 }, { transform: at }], 260);
+      });
+    }
+  }
+
+  /** Shows a few words for a moment */
+  say (text: string): void {
+    this.message.replaceChildren(el('span', {}, text));
+  }
+
+  /** Digs, or shows why not. Nothing says a word is wrong before this. */
+  dig (): void {
+    const { grid, status: { isWord } } = this;
+    if (grid === undefined || isWord === null) {
+      return;
+    }
+    if (this.tray.ids.length > 0) {
+      this.say('Place all your letters first');
+      return;
+    }
+    const faults = check(grid, isWord);
+    if (faults.joined && faults.wrong.length === 0) {
+      this.handlers.onDig();
+      return;
+    }
+    this.faults = faults;
+    const words = [...new Set(faults.wrong.map((run) => grid.spell(run)))];
+    this.say(words.length > 1 ? `Not words: ${words.join(', ')}` : words.length === 1 ? `${words[0]} isn’t a word` : 'Join all the letters up');
+    this.draw();
+  }
+
+  /** The order of the loose letters, for a saved game */
+  get order (): readonly number[] {
+    return this.tray.ids;
+  }
+
+  set order (ids: readonly number[]) {
+    this.tray.ids = [...ids];
+    this.change(() => {});
+  }
+
+  private replant (id: number): void {
+    if (this.status.canReplant) {
+      this.selected = [];
+      this.handlers.onReplant(id);
+    } else {
+      this.say('There are too few letters in the bag');
+    }
+  }
+
+  /** Makes tiles for new letters, which it returns, and drops the ones for letters that are gone */
+  private matchTiles (grid: Grid): HTMLElement[] {
+    const ids = new Set(grid.letters.map(({ id }) => id));
+    for (const [id, tile] of this.tiles) {
+      if (!ids.has(id)) {
+        tile.remove();
+        this.tiles.delete(id);
+      }
+    }
+    return grid.letters.filter(({ id }) => !this.tiles.has(id)).map(({ id, letter }) => {
       const tile = el('div', { className: 'tile' });
       tile.dataset.letter = letter; // drawn by CSS, as the browser's find would highlight it if it were text
       this.tiles.set(id, tile);
       this.element.append(tile);
-    }
-    this.arrange();
-    this.fit();
+      return tile;
+    });
   }
 
   /** Lets go of what's being dragged */
@@ -142,7 +255,7 @@ export class Board {
     }
   }
 
-  /** Typing goes along the last arrow pressed. Returns whether the key did something. */
+  /** Typing goes along the last arrow pressed. Enter digs, and a letter with Shift is replanted. Returns whether the key did something. */
   press (key: string, shift = false): boolean {
     const { grid } = this;
     if (grid === undefined || this.dragging !== null) {
@@ -157,6 +270,13 @@ export class Board {
         }
         this.direction = direction;
       });
+    } else if (key === 'Enter') {
+      this.dig();
+    } else if (shift && /^[a-z]$/i.test(key)) {
+      const id = this.tray.ids.find((loose) => this.letter(loose) === key.toUpperCase());
+      if (id !== undefined) {
+        this.replant(id);
+      }
     } else if (/^[a-z]$/i.test(key)) {
       this.type(() => { this.typeLetter(grid, key.toUpperCase()); });
     } else if (key === 'Backspace') {
@@ -229,11 +349,20 @@ export class Board {
   /** Makes a change, and has the letters it moves glide there. Ones that only moved with the view don't, unless it's all of them. */
   private change (action: () => void, all = false): void {
     const before = this.spots;
+    const letters = this.grid?.letters;
     const squares = new Map([...this.tiles.keys()].map((id) => [id, this.grid?.where(id)]));
     const held = this.dragging?.held.ids ?? [];
     action();
     this.arrange();
+    this.showDig();
+    const moved = letters?.some(({ id }) => this.grid?.where(id) !== squares.get(id)) === true;
+    if (moved || this.tray.ids.length > 0) {
+      this.faults = null;
+    }
     this.draw();
+    if (moved) {
+      this.handlers.onChange();
+    }
     if (reducedMotion()) {
       return;
     }
@@ -258,6 +387,15 @@ export class Board {
     this.tray.update(this.grid?.letters.filter(({ id }) => this.grid?.where(id) === undefined).map(({ id }) => id) ?? []);
     const board = { left: 0, top: 0, width: this.width, height: this.height };
     this.layout = layTray(this.tray.ids.length, board, this.sideways, this.unit, this.header);
+  }
+
+  /** Dig is in the tray's place once that's empty */
+  private showDig (): void {
+    const { isWord, last } = this.status;
+    this.finish.hidden = this.tray.ids.length > 0;
+    this.digButton.hidden = isWord === null;
+    this.digButton.textContent = last ? 'Kūmara!' : 'Dig!';
+    this.loadingText.hidden = isWord !== null;
   }
 
   private draw (): void {
@@ -286,16 +424,20 @@ export class Board {
       });
     }
     this.spots = spots;
-    const swap = this.dragging === null ? undefined : this.swapWith(this.dragging, grid);
+    const swap = this.dragging === null ? undefined : this.displaced(this.dragging, grid);
     for (const [id, tile] of this.tiles) {
       const spot = spots.get(id);
       if (spot !== undefined) {
         place(tile, spot);
         tile.classList.toggle('loose', grid.where(id) === undefined);
         tile.classList.toggle('held', held.includes(id));
-        tile.classList.toggle('selected', this.selected.includes(id) || id === swap);
+        tile.classList.toggle('wrong', this.faults?.wrong.some((run) => run.includes(id)) === true);
+        tile.classList.toggle('selected', this.selected.includes(id));
+        tile.classList.toggle('swap', id === swap);
       }
     }
+    this.replantButton.ariaDisabled = String(!this.status.canReplant);
+    this.replantButton.classList.toggle('over', this.dragging !== null && this.dropAt(this.dragging) === 'replant');
     this.drawTargets(grid);
     this.drawHandles(grid);
     this.cursorBox.hidden = !this.typing || this.dragging !== null;
@@ -308,7 +450,7 @@ export class Board {
     const { dragging, view } = this;
     const over = dragging === null ? null : this.dropAt(dragging);
     this.panel.classList.toggle('over', over === 'tray');
-    if (dragging === null || over === null || over === 'tray') {
+    if (dragging === null || over === null || typeof over === 'string') {
       this.targets.replaceChildren();
       return;
     }
@@ -354,6 +496,13 @@ export class Board {
     const [id] = drag.held.ids;
     const other = this.dropAt(drag) === 'tray' && grid.where(id) === undefined ? this.looseAt(this.aim(drag)) : undefined;
     return other === id ? undefined : other;
+  }
+
+  /** The letter that would make way if the one being dragged were dropped now */
+  private displaced (drag: Drag, grid: Grid): number | undefined {
+    const over = this.dropAt(drag);
+    const other = over === null || typeof over === 'string' || drag.held.ids.length > 1 ? this.swapWith(drag, grid) : grid.at(over);
+    return other === drag.held.ids[0] ? undefined : other;
   }
 
   private hold (ids: readonly number[]): Held | null {
@@ -470,9 +619,13 @@ export class Board {
     return { x: x - drag.grip.x * this.view.cell, y: y - drag.grip.y * this.view.cell };
   }
 
-  /** What it's over: a square for the first letter, the tray, or neither */
-  private dropAt (drag: Drag): Square | 'tray' | null {
+  /** What it's over: a square for the first letter, the tray, Replant if it's one letter, or nothing */
+  private dropAt (drag: Drag): Square | 'tray' | 'replant' | null {
     const aim = this.aim(drag);
+    const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = this.replantButton;
+    if (drag.held.ids.length === 1 && this.status.canReplant && inside(aim, { left, top, width, height })) {
+      return 'replant';
+    }
     if (inside(aim, this.layout.box)) {
       return 'tray';
     }
@@ -496,10 +649,13 @@ export class Board {
         this.tray.swap(ids[0], swap);
       } else if (to === 'tray') {
         ids.forEach((id) => { grid.lift(id); });
-      } else if (to !== null) {
+      } else if (to !== null && to !== 'replant') {
         grid.move(ids, to);
       }
     });
+    if (to === 'replant') {
+      this.replant(ids[0]);
+    }
   };
 }
 
