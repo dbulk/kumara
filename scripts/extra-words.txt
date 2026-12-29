@@ -1,0 +1,18 @@
+# Words the lists don't have, added by hand. Ones they do have can be here too, and make no difference.
+
+[both]
+# New Zealand, without macrons
+aroha ariki arikis awa hangi hangis hapu hapuku harakeke hikoi hikois hoki hongi hui iwi jafa jafas jandal jandals
+kahawai kahikatea kaimoana kaitiaki kakapo kakapos kapa karaka karakas karakia karakias kaumatua kaupapa kawakawa
+kereru kererus kete ketes kina koha kohanga korero koro koru korus koura kowhai kuia kura maunga mauri miro moana moko mokopuna
+motu nikau nikaus paua pipi pipis piwakawaka pohutukawa pounamu powhiri powhiris puha pukeko pukekos puriri puriris rahui
+rangatira rewarewa rewena rimu rohe rohes takahe takahes tamariki tane tangi tangihanga tangis taonga tarakihi tauiwi tieke
+tikanga titoki tohunga tohungas totara tuatara tuatua tuatuas tui urupa utu wahine waiata waiatas wairua waka wero whaea
+whakapapa whanau whanaus whare wharenui wharepaku whenua
+chillybin chillybins chocka gumboot gumboots munted rellies smoko smokos sunnies wopwops
+# Everyday ones
+app apps blog blogs emoji emojis selfie selfies vegan vegans wifi
+
+[us]
+axe catalogue catalogued catalogues draught draughts grey greyed greyer greyest greying greys omelette omelettes
+storey storeys theatre theatres

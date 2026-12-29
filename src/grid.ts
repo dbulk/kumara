@@ -9,12 +9,21 @@ export const step = ({ x, y }: Square, direction: Direction, by = 1): Square =>
 
 /** A player's letters and where they are. It has no edges. A letter that isn't on it is loose. */
 export class Grid {
-  readonly letters: readonly Letter[];
+  letters: readonly Letter[];
   private readonly squares = new Map<number, Square>();
   private readonly ids = new Map<string, number>();
 
   constructor (letters: readonly Letter[]) {
     this.letters = letters;
+  }
+
+  add (letters: readonly Letter[]): void {
+    this.letters = [...this.letters, ...letters];
+  }
+
+  remove (id: number): void {
+    this.lift(id);
+    this.letters = this.letters.filter((letter) => letter.id !== id);
   }
 
   /** Where a letter is, unless it's loose */
@@ -99,6 +108,18 @@ export class Grid {
       square = step(square, direction);
     }
     return run.length > 1 ? run : [];
+  }
+
+  /** Every run, across and down */
+  get runs (): number[][] {
+    return (['across', 'down'] as const).flatMap((direction) => [...this.squares]
+      .filter(([, square]) => this.at(step(square, direction, -1)) === undefined)
+      .map(([id]) => this.run(id, direction))
+      .filter((run) => run.length > 0));
+  }
+
+  spell (run: readonly number[]): string {
+    return run.map((id) => this.letters.find((letter) => letter.id === id)?.letter ?? '').join('');
   }
 
   private put (id: number, square: Square): void {
