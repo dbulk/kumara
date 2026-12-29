@@ -124,6 +124,20 @@ dialog .finals { display: flex; gap: calc(12 * var(--px)); margin-bottom: calc(1
 .replant { position: absolute; z-index: 2; top: calc(8 * var(--px)); right: calc(8 * var(--px)); min-height: calc(44 * var(--px)); }
 .replant.over { outline: calc(3 * var(--px)) solid var(--mark); }
 .message { position: absolute; z-index: 5; top: calc(118 * var(--px)); left: 0; right: 0; text-align: center; pointer-events: none; }
+.standing {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 33%;
+  width: fit-content;
+  max-width: 90%;
+  margin: 0 auto;
+  padding: calc(8 * var(--px)) calc(16 * var(--px));
+  border-radius: calc(8 * var(--px));
+  background: var(--bg);
+  text-align: center;
+  pointer-events: none;
+}
+.link { width: 100%; margin: 0 0 calc(16 * var(--px)); padding: calc(8 * var(--px)); border: 0; border-radius: calc(6 * var(--px)); background: var(--key); color: var(--fg); font: inherit; text-align: center; }
 .message span {
   display: inline-block;
   padding: calc(6 * var(--px)) calc(14 * var(--px));
@@ -217,6 +231,8 @@ dialog .finals { display: flex; gap: calc(12 * var(--px)); margin-bottom: calc(1
 /* On the start screen. Each choice keeps to a line, or they share one if there's room. */
 .options { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(6 * var(--px)) calc(24 * var(--px)); }
 .options .choices { display: flex; gap: calc(6 * var(--px)); }
+.options { row-gap: calc(4 * var(--px)); }
+.start .options button { min-height: calc(38 * var(--px)); }
 
 /* A phone held sideways: the header is above the tray, beside the board */
 @container (orientation: landscape) and (max-height: 500px) {

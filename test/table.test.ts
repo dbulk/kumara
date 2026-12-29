@@ -84,7 +84,7 @@ test('you win when you could dig but there are too few left to go around', () =>
   assert.ok(news.type === 'over');
   assert.equal(news.winner, 1);
   assert.equal(news.seconds, 5);
-  assert.equal(news.shown.grid.length, 22);
+  assert.equal(news.shown?.grid.length, 22);
   assert.deepEqual(dig(table, 0), []);
 });
 

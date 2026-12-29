@@ -15,7 +15,7 @@ export type Move =
   | { readonly type: 'replant', readonly id: number }
   /** How their grid looks, after anyone digs */
   | { readonly type: 'shape', readonly squares: ReadonlyArray<readonly [x: number, y: number]>, readonly left: number }
-  /** The grid of someone who didn't win, once it's over */
+  /** The grid of anyone it hasn't shown yet, once it's over */
   | { readonly type: 'show', readonly grid: readonly Placed[] };
 
 /** A grid that everyone may see, at the end */
@@ -29,7 +29,7 @@ export type News =
   /** Someone put a letter back. Only they are told which, and what they drew. */
   | { readonly type: 'replanted', readonly by: number, readonly lost?: number, readonly letters: readonly Letter[], readonly bag: number }
   | { readonly type: 'shape', readonly player: number, readonly squares: ReadonlyArray<readonly [x: number, y: number]>, readonly left: number }
-  | { readonly type: 'over', readonly winner: number, readonly seconds: number, readonly shown: Shown }
+  | { readonly type: 'over', readonly winner: number, readonly seconds: number, /** the winner's, unless they won because someone left */ readonly shown: Shown | null }
   | { readonly type: 'shown', readonly player: number, readonly shown: Shown };
 
 export interface Delivery { readonly to: number, readonly news: News }
@@ -45,6 +45,8 @@ export interface TableState {
   /** The id of the next letter drawn */
   next: number;
   winner: number | null;
+  /** Whether they won because someone left */
+  left?: boolean;
 }
 
 const REPLANT = 3; // letters drawn for the one put back
@@ -85,7 +87,7 @@ export class Table {
   move (player: number, move: Move, now: number): Delivery[] {
     const { state } = this;
     if (state.winner !== null) {
-      return move.type === 'show' && player !== state.winner && this.holds(player, move.grid)
+      return move.type === 'show' && (player !== state.winner || state.left === true) && this.holds(player, move.grid)
         ? this.tell(() => ({ type: 'shown', player, shown: this.shown(player, move.grid) }))
         : [];
     }
@@ -100,6 +102,18 @@ export class Table {
       }
       default: return [];
     }
+  }
+
+  /** Someone's gone for good, so the other wins. With more than two players the rest would play on, but there aren't yet. */
+  resign (player: number, now: number): Delivery[] {
+    const { state } = this;
+    if (state.winner !== null) {
+      return [];
+    }
+    const winner = state.hands.findIndex((_, other) => other !== player);
+    state.winner = winner;
+    state.left = true;
+    return this.tell(() => ({ type: 'over', winner, seconds: (now - state.started) / 1000, shown: null }));
   }
 
   private dig (player: number, grid: readonly Placed[], now: number): Delivery[] {
