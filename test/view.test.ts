@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { layTray, slotCorner, Tray } from '../src/tray.ts';
+import { layTray, slotAt, slotCorner, Tray } from '../src/tray.ts';
 import { View } from '../src/view.ts';
 
 test('zooming keeps what is under the fingers there', () => {
@@ -33,19 +33,26 @@ for (const [name, width, height, sideways, header] of [
       for (const { x, y } of corners) {
         assert.ok(x >= box.left && x + size <= box.left + box.width && y >= box.top && y + size <= box.top + box.height + 0.01);
       }
+      assert.deepEqual(corners.map(({ x, y }) => slotAt({ x: x + 1, y: y + 1 }, layout, count)), corners.map((_, slot) => slot));
       assert.equal(new Set(corners.map(({ x, y }) => `${x},${y}`)).size, count);
       assert.ok(size >= 18, `letters are ${size}px`);
     });
   }
 }
 
-test('the tray holds its letters still as others leave, and fills the gap when one comes back', () => {
+test('the tray closes up when a letter leaves, and new ones go at the end', () => {
   const tray = new Tray();
   tray.update([1, 2, 3, 4]);
   tray.update([1, 3, 4]);
-  assert.deepEqual(tray.slots, [1, null, 3, 4]);
-  tray.update([1, 3]);
-  assert.deepEqual(tray.slots, [1, null, 3]);
-  tray.update([1, 3, 9]);
-  assert.deepEqual(tray.slots, [1, 9, 3]);
+  assert.deepEqual(tray.ids, [1, 3, 4]);
+  tray.update([1, 2, 3, 4]);
+  assert.deepEqual(tray.ids, [1, 3, 4, 2]);
+});
+
+test('swapped letters keep their new places', () => {
+  const tray = new Tray();
+  tray.update([1, 2, 3]);
+  tray.swap(1, 3);
+  tray.update([1, 2, 3, 4]);
+  assert.deepEqual(tray.ids, [3, 2, 1, 4]);
 });

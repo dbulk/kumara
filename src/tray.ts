@@ -32,33 +32,25 @@ export function slotCorner (slot: number, { box, size, pitch, columns, rows }: T
   return { x: left + (slot % columns) * pitch, y: top + Math.floor(slot / columns) * pitch };
 }
 
-/**
- * The order of the loose letters. One that leaves keeps its place empty, so the rest hold still while the next is picked,
- * and one that comes back goes in the first gap.
- */
+/** Which slot is at a point in the tray, whether or not it has a letter */
+export function slotAt ({ x, y }: Point, layout: TrayLayout, count: number): number {
+  const first = slotCorner(0, layout, count);
+  const gap = (layout.pitch - layout.size) / 2;
+  const column = Math.floor((x - first.x + gap) / layout.pitch);
+  const row = Math.floor((y - first.y + gap) / layout.pitch);
+  return column < 0 || column >= layout.columns || row < 0 ? -1 : row * layout.columns + column;
+}
+
+/** The loose letters, in the order the player has them. There are no gaps. */
 export class Tray {
-  slots: Array<number | null> = [];
+  ids: number[] = [];
 
-  /** Makes it hold just these */
+  /** Makes it hold just these. New ones go at the end. */
   update (loose: readonly number[]): void {
-    this.slots = this.slots.map((id) => id !== null && loose.includes(id) ? id : null);
-    for (const id of loose) {
-      if (!this.slots.includes(id)) {
-        const gap = this.slots.indexOf(null);
-        this.slots[gap === -1 ? this.slots.length : gap] = id;
-      }
-    }
-    while (this.slots.length > 0 && this.slots[this.slots.length - 1] === null) {
-      this.slots.pop();
-    }
+    this.ids = [...this.ids.filter((id) => loose.includes(id)), ...loose.filter((id) => !this.ids.includes(id))];
   }
 
-  get count (): number {
-    return this.slots.filter((id) => id !== null).length;
-  }
-
-  /** Closes the gaps */
-  compact (): void {
-    this.slots = this.slots.filter((id) => id !== null);
+  swap (a: number, b: number): void {
+    this.ids = this.ids.map((id) => id === a ? b : id === b ? a : id);
   }
 }
