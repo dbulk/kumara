@@ -18,7 +18,7 @@ function drawn (grid: Grid): string[] {
     let row = '';
     for (let x = Math.min(...xs); x <= Math.max(...xs); x++) {
       const id = grid.at({ x, y });
-      row += id === undefined ? '.' : grid.letters[id].letter;
+      row += id === undefined ? '.' : grid.spell([id]);
     }
     rows.push(row);
   }
@@ -64,4 +64,18 @@ test('a word can be moved by any of its letters', () => {
   const grid = lay(['CAT']);
   grid.move([2, 0, 1], { x: 0, y: 5 });
   assert.deepEqual(grid.where(0), { x: -2, y: 5 });
+});
+
+test('every run is read once, across and down', () => {
+  const grid = lay(['CAT', '.R.', '.T.']);
+  assert.deepEqual(grid.runs.map((run) => grid.spell(run)), ['CAT', 'ART']);
+});
+
+test('letters can be drawn and put back', () => {
+  const grid = lay(['CAT']);
+  grid.add([{ id: 9, letter: 'S' }]);
+  grid.move([9], { x: 3, y: 0 });
+  grid.remove(0);
+  assert.deepEqual(drawn(grid), ['ATS']);
+  assert.equal(grid.letters.length, 3);
 });
