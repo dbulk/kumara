@@ -71,8 +71,7 @@ class KumaraGame extends Shell {
   private readonly finals = el('div', { className: 'finals', tabIndex: 0 });
   /** Says when the other wants to play again */
   private readonly again = el('p', { className: 'again', role: 'status' });
-  private readonly friendButton = this.button('Play with a Friend', () => { void this.invite(); });
-  private readonly picker = new Choices(this.store, this.friendButton);
+  private readonly picker = new Choices(this.store);
   protected readonly choices = this.picker.element;
   private readonly sizes = new ResizeObserver(() => { this.fitBox(); });
 
@@ -88,6 +87,8 @@ class KumaraGame extends Shell {
   private rivalState: BotState | null = null;
   private hosted: Rooms | undefined;
   private online: Online | null = null;
+  /** Whether Play was pressed and a room is on its way */
+  private opening = false;
   /** What the dialog's button does, once it has closed */
   private onContinue: (() => void) | null = null;
   /** Which of the room's dialogs is open, as opening it again would lose a click on it */
@@ -103,7 +104,6 @@ class KumaraGame extends Shell {
     this.board.element.append(this.peek.element);
     this.page.querySelector('header h1')?.after(this.bag);
     this.sizes.observe(this.board.element);
-    this.friendButton.hidden = true;
     // A game with a friend goes on, so nothing pauses it, and the button only opens a dialog
     const pause = this.pause;
     const pauseOnline = (event?: Event): void => {
@@ -128,7 +128,7 @@ class KumaraGame extends Shell {
 
   set rooms (rooms: Rooms | undefined) {
     this.hosted = rooms;
-    this.friendButton.hidden = rooms === undefined;
+    this.picker.offerFriend(rooms !== undefined);
     if (rooms !== undefined) {
       void this.joinRoom(rooms);
     }
@@ -146,6 +146,16 @@ class KumaraGame extends Shell {
       this.online.send({ type: 'ready', ready: true });
       return;
     }
+    if (this.hosted !== undefined && this.picker.chosen.friend) {
+      this.putAway();
+      this.board.notice('Opening a game…');
+      void this.invite(this.hosted);
+      return;
+    }
+    this.startAlone();
+  }
+
+  private startAlone (): void {
     this.clock = new Clock();
     const { english, length, level } = this.picker.chosen;
     const seed = (): number => Math.floor(Math.random() * 2 ** 32);
@@ -328,19 +338,20 @@ class KumaraGame extends Shell {
   }
 
   /** Opens a room, for someone else to come to by its link */
-  private async invite (): Promise<void> {
-    const { hosted } = this;
-    if (hosted === undefined || this.online !== null) {
+  private async invite (hosted: Rooms): Promise<void> {
+    if (this.opening) {
       return;
     }
-    this.friendButton.disabled = true;
+    this.opening = true;
     try {
       const { english, length } = this.picker.chosen;
       this.enterRoom(hosted, await hosted.create({ english, length }));
     } catch {
-      this.sayAlone('No connection', 'A game with a friend couldn’t be opened.');
+      if (this.state !== 'title') {
+        this.sayAlone('No connection', 'A game with a friend couldn’t be opened.');
+      }
     } finally {
-      this.friendButton.disabled = false;
+      this.opening = false;
     }
   }
 
@@ -361,17 +372,12 @@ class KumaraGame extends Shell {
   }
 
   private enterRoom (rooms: Rooms, room: Room): void {
-    if (this.state !== 'title' || !this.isConnected) { // they've started something else since
+    if (!this.isConnected || this.online !== null || this.opening === (this.state === 'title')) { // they've gone elsewhere since
       room.send(JSON.stringify({ type: 'leave' }));
       room.leave();
       return;
     }
-    this.save();
-    this.rival?.stop();
-    this.rival = null;
-    this.rivalState = null;
-    this.local = null;
-    this.clearTable();
+    this.putAway();
     this.setPauseLabel('Menu');
     // Its messages can come at once, so there's no telling whose it is until it's here
     const waiting: Array<() => void> = [];
@@ -396,6 +402,16 @@ class KumaraGame extends Shell {
       saveRoom({ code: room.code, grid: [], tray: [] });
     }
     waiting.forEach((hear) => { hear(); });
+  }
+
+  /** Puts away the game against the simulated player, which stays saved */
+  private putAway (): void {
+    this.save();
+    this.rival?.stop();
+    this.rival = null;
+    this.rivalState = null;
+    this.local = null;
+    this.clearTable();
   }
 
   private leaveRoom (): void {
@@ -471,8 +487,9 @@ class KumaraGame extends Shell {
   private sayAlone (title: string, text: string): void {
     this.onContinue = () => {
       if (!this.restore()) {
-        this.newGame();
+        this.startAlone();
       }
+      this.board.notice(null);
       this.rival?.run(true);
     };
     this.interrupt(title, [`${text} You can still play the simulated player.`], 'Play Alone');

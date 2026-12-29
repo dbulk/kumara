@@ -1,6 +1,6 @@
 # Kūmara
 
-Dig up letters and race to build a crossword, against a simulated player or a friend. There are no turns: whenever all your letters make words you dig, and everyone draws another.
+Dig up letters and race to build a crossword, against a friend, or a simulated player. There are no turns: whenever all your letters make words you dig, and everyone draws another.
 
 ## Put it on your site
 
@@ -33,7 +33,7 @@ document.querySelector('kumara-game').setAttribute('effects-volume', '0.5');
 
 ### Playing with a friend
 
-Two people can play if your page can connect them. Set the element's `rooms` property, and the start screen offers it. Without it, there's only the simulated player.
+Two people can play if your page can connect them. Set the element's `rooms` property, and the start screen offers a friend first. Without it, there's only the simulated player.
 
 ```ts
 interface Rooms {
