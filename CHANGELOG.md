@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 - 2026-12-28
 
 - Build a crossword on a garden bed, by finger, mouse or keyboard, with letters cut into kūmara, kept in a kete
 - Dig for another letter when they all make words, put one back for three, and use up the bag to win
