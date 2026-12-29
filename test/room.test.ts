@@ -75,7 +75,7 @@ test('nobody is sent the letters of the other, or their key', () => {
   const theirs = server.line(1).map(([id]) => id);
   assert.ok(start.letters.every(({ id }) => !theirs.includes(id)));
   const [view] = read(started, 0) as RoomNews[];
-  assert.deepEqual(Object.keys(view.players[1] ?? {}), ['here', 'ready', 'left']);
+  assert.deepEqual(Object.keys(view.players[1] ?? {}), ['name', 'here', 'ready', 'left']);
 });
 
 test('someone who drops out can come back to their letters', () => {
@@ -251,12 +251,25 @@ test('a room saved by v0.1.0 carries on', () => {
   assert.deepEqual(types(server.send(0, { type: 'leave' }), 1), ['over', 'room']);
 });
 
+test('names are told to everyone, tidied, and kept by one who comes back', () => {
+  const server = new Server(3);
+  ['a', 'b'].forEach((key) => server.join(key));
+  const nameOf = (sendings: readonly Sending[]): string | undefined => (read(sendings, 1)[0] as RoomNews).players[0]?.name;
+  assert.equal(nameOf(server.send(0, { type: 'name', name: ' Sam\n\u202E  Lee ' })), 'Sam Lee');
+  assert.equal(nameOf(server.send(0, { type: 'name', name: 'Bartholomew Smith' })), 'Bartholomew');
+  assert.equal(nameOf(server.send(0, { type: 'name', name: 'Mārama' })), 'Mārama');
+  server.do((room) => room.drop(0, 0));
+  assert.equal((server.join('a')?.news[0] as RoomNews).players[0]?.name, 'Mārama');
+  server.send(0, { type: 'leave' });
+  assert.equal((server.join('c')?.news[0] as RoomNews).players[0]?.name, '');
+});
+
 test('nonsense is ignored', () => {
   const server = new Server();
   server.begin();
   const before = server.do((room) => JSON.stringify(room.state));
   const bad = ['', 'null', '[]', '1', '{"type":"dig"}', '{"type":"dig","grid":[[1,2]]}', '{"type":"dig","grid":[[1,2,"3"]]}', '{"type":"replant","id":"1"}',
-    '{"type":"replant","id":1e99}', '{"type":"shape","squares":[[0,0]],"left":-1}', '{"type":"ready"}', '{"type":"start"}', `"${'x'.repeat(LONGEST_MESSAGE)}"`];
+    '{"type":"replant","id":1e99}', '{"type":"shape","squares":[[0,0]],"left":-1}', '{"type":"ready"}', '{"type":"name","name":5}', '{"type":"start"}', `"${'x'.repeat(LONGEST_MESSAGE)}"`];
   for (const message of bad) {
     assert.deepEqual(server.do((room) => room.receive(0, message, 0)), [], message.slice(0, 50));
   }

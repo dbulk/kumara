@@ -104,7 +104,7 @@ header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
 }
 .peek svg { display: block; width: 100%; height: calc(76 * var(--px)); fill: var(--skin); }
 .peek p { margin: calc(3 * var(--px)) 0 0; }
-.peek .name { font-weight: 600; }
+.peek .name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .peek .name + p { margin: 0; }
 /* More than one share the room that one has, or near enough */
 .peek:not(:only-child) { width: calc(62 * var(--px)); }
@@ -140,7 +140,7 @@ dialog .finals { display: flex; gap: calc(12 * var(--px)); margin-bottom: calc(1
   text-align: center;
   pointer-events: none;
 }
-.link { width: 100%; margin: 0 0 calc(16 * var(--px)); padding: calc(8 * var(--px)); border: 0; border-radius: calc(6 * var(--px)); background: var(--key); color: var(--fg); font: inherit; text-align: center; }
+.field { box-sizing: border-box; width: 100%; margin: 0 0 calc(16 * var(--px)); padding: calc(8 * var(--px)); border: 0; border-radius: calc(6 * var(--px)); background: var(--key); color: var(--fg); font: inherit; text-align: center; }
 .message span {
   display: inline-block;
   padding: calc(6 * var(--px)) calc(14 * var(--px));
@@ -247,6 +247,8 @@ dialog .finals { display: flex; gap: calc(12 * var(--px)); margin-bottom: calc(1
   .page > header button { flex: 1; padding: 0 calc(4 * var(--px)); font-size: calc(13 * var(--px)); white-space: nowrap; }
   .page > header h1 { display: none; }
   .page > header .bag { flex: 1 0 100%; font-size: calc(13 * var(--px)); text-align: center; }
+  dialog:has(.field) { width: min(calc(480 * var(--px)), calc(100% - calc(16 * var(--px)))); }
+  dialog:has(.field) > p, .field { margin-bottom: calc(8 * var(--px)); }
   dialog:has(.finals) h2 { margin: 0; font-size: calc(20 * var(--px)); }
   dialog:has(.finals) > p { margin: 0 0 calc(4 * var(--px)); }
   dialog .finals { margin-bottom: calc(8 * var(--px)); font-size: calc(14 * var(--px)); }

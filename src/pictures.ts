@@ -20,13 +20,13 @@ function drawing (spots: readonly Spot[], least: number): SVGSVGElement {
   return svg;
 }
 
-/** What players are called by when there are more than two, by number. Each is a skin that kūmara come in. */
-export const NAMES = ['Red', 'Gold', 'Purple', 'Orange'] as const;
-type Name = typeof NAMES[number];
+/** Each player's when there are more than two, by number, and what they're called if they don't say. They're the skins kūmara come in. */
+export const COLORS = ['Red', 'Gold', 'Purple', 'Orange'] as const;
+export type Color = typeof COLORS[number];
 
-const paint = (element: HTMLElement, name: Name | null): void => {
-  if (name !== null) {
-    element.style.setProperty('--skin', `var(--${name.toLowerCase()})`);
+const paint = (element: HTMLElement, color: Color | null): void => {
+  if (color !== null) {
+    element.style.setProperty('--skin', `var(--${color.toLowerCase()})`);
   }
 };
 
@@ -35,14 +35,13 @@ export class Peeks {
   readonly element = el('div', { className: 'peeks' });
   private readonly shown = new Map<number, HTMLElement>();
 
-  /** With only one other there's no need of a name */
-  show (player: number, name: Name | null, squares: readonly Spot[], left: number): void {
+  show (player: number, name: string | null, color: Color | null, squares: readonly Spot[], left: number): void {
     const picture = drawing(squares, 12);
     picture.setAttribute('role', 'img');
     picture.setAttribute('aria-label', name === null ? 'The shape of their grid' : `The shape of ${name}’s grid`);
     const peek = el('div', { className: 'peek' }, picture,
       ...name === null ? [el('p', {}, `They have ${left} left`)] : [el('p', { className: 'name' }, name), el('p', {}, `${left} left`)]);
-    paint(peek, name);
+    paint(peek, color);
     this.shown.set(player, peek);
     this.element.replaceChildren(...[...this.shown].sort(([a], [b]) => a - b).map(([, other]) => other));
   }
@@ -59,7 +58,7 @@ export class Peeks {
 }
 
 /** A grid with its letters, for the end */
-export function finalGrid (title: string, name: Name | null, { grid, loose }: Shown): HTMLElement {
+export function finalGrid (title: string, color: Color | null, { grid, loose }: Shown): HTMLElement {
   const picture = drawing(grid.map(([, x, y]) => [x, y]), 8);
   picture.setAttribute('role', 'img');
   picture.setAttribute('aria-label', `${title}: the final grid`);
@@ -71,6 +70,6 @@ export function finalGrid (title: string, name: Name | null, { grid, loose }: Sh
     picture.append(text);
   }
   const figure = el('figure', {}, el('figcaption', {}, title), picture, el('p', {}, loose === '' ? 'Every letter placed' : `Left over: ${[...loose].join(' ')}`));
-  paint(figure, name);
+  paint(figure, color);
   return figure;
 }

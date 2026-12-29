@@ -13,7 +13,7 @@ Unzip the [latest release](https://github.com/dbulk/kumara/releases/latest) into
 
 It fills the box it's given, so give it a height, and follows the light or dark setting. The `index.html` in the folder plays it on a page of its own. `icon.svg` and `apple-touch-icon.png` are the game's icons, for your pages to use. Keep the `assets` folder beside the script, as the words and the simulated player are in it.
 
-The game being played, the last choices and the sound setting are kept in `localStorage`, under keys starting with `kumara:`. During a game with friends, its code and where your letters are go in `sessionStorage`, to come back with after a reload. The game sends nothing anywhere by itself. If you connect players, as below, their moves go through your server.
+The game being played, the last choices, the name typed for games with friends and the sound setting are kept in `localStorage`, under keys starting with `kumara:`. During a game with friends, its code and where your letters are go in `sessionStorage`, to come back with after a reload. The game sends nothing anywhere by itself. If you connect players, as below, their moves go through your server.
 
 ### Your name or logo
 
@@ -69,6 +69,7 @@ JSON.stringify(room.state);                     // all there is to it, and new G
 - `sendings` is a list of `{ to, message }`: a player's number, and a string to send them.
 - The key is a random string that the browser makes up for one room and keeps to come back with. Keep it from the other players.
 - The game starts when everyone who's there is ready, so whoever opened the room can start it before it's full. Nobody can join while it's going.
+- Players can type a name of up to 12 characters, which everyone in the room sees. It's in the room's state, so delete that when the room is done with, and don't log it.
 - With three or four, the rest play on without someone who leaves, or is away for a minute.
 - If a player joins again before their old connection is known to be lost, close the old one without calling `drop`.
 - The room checks every message, and that players hold the letters they place. It trusts them on whether their words are words. Limiting how many messages and rooms there are is up to your server.

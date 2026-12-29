@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Play with up to three friends. The bag grows with the players, and each goes by a color of kūmara
+- Play with up to three friends. The bag grows with the players, and each has a color of kūmara
+- Type a name before the start, if you like, for your friends to see
 - Whoever opens a game for three or four can start it before everyone has come, and it goes on if someone leaves
 - After a game, a new friend can take the place of one who has gone
 - If the connection was lost while waiting to start, Start is offered again

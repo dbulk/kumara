@@ -254,3 +254,26 @@ test('with only two they have no names', async () => {
   host.send(1, { type: 'leave' });
   assert.equal(look(element).title, 'They left, so you win');
 });
+
+test('names are used where there are any, and one being typed survives someone coming', async () => {
+  const { element, host } = await openRoom('3');
+  const box = (): HTMLInputElement => find(element, 'dialog input[type=text]')[0] as HTMLInputElement;
+  box().focus();
+  box().value = 'Ana';
+  host.come('1');
+  host.send(1, { type: 'name', name: 'Sam' });
+  assert.equal(box().value, 'Ana');
+  assert.equal(element.shadowRoot?.activeElement, box());
+  assert.match(look(element).text, /You’re Red, with Sam\./);
+  wait(1);
+  box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+  assert.equal(element.state, 'paused');
+  host.come('2');
+  wait(1);
+  look(element).click('Start');
+  assert.equal(host.server.state.seats[0]?.name, 'Ana');
+  assert.equal(localStorage.getItem('kumara:name'), '"Ana"');
+  host.send(1, { type: 'ready', ready: true });
+  host.send(2, { type: 'ready', ready: true });
+  assert.deepEqual(peeks(element), ['Sam21 left', 'Purple21 left']);
+});
