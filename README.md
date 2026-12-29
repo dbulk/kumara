@@ -2,7 +2,7 @@
 
 Dig up letters and race to build a crossword.
 
-It is still being built: so far there's only an empty board. The plan is a game for one, against a simulated player, and then for two.
+It is still being built: so far you can lay letters out on a board, with no rules. The plan is a game for one, against a simulated player, and then for two.
 
 ## Put it on your site
 
