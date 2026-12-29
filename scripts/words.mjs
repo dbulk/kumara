@@ -22,24 +22,6 @@ const regions = { english: US | UK, american: US, british: UK, british_z: UK };
 const noVowels = new Set('brr cwm hm hmm mm nth pst sh shh tsk zzz'.split(' '));
 const allowed = (word) => word.length > 3 || /[aeiouy]/.test(word) || noVowels.has(word);
 
-// The simulated player never plays a word with one of these in it, or that is one of the others. People can.
-const crude = new RegExp([
-  'bastard', 'bitch', 'bollock', 'bugger', 'cunt', 'dildo', 'dyke', 'fuck', 'golliwog', 'gollywog', 'jizz', 'masturbat', 'orgasm', 'penis', 'penile', 'piss',
-  'porn', 'shit', 'slut', 'spunk', 'vagina', 'wank', 'whore', 'whoring',
-  // These are in the middle of plain words, such as grape and snigger
-  '^(?:arse|boobs?$|clit|cocks?$|coons?$|fags?$|fagg|fagot|honky|honkie|kike|negr|nigg|orgy|orgies|prick(?!l)|puss(?:y|ies)$|queer|rape(?!s?eed)|raping|rapist',
-  'retard|smut|sodom|spastic|trann(?:y|ies)$|turds?$|twats?$|wogs?$|wops?$)'
-].join('|'));
-const crudeWords = new Set(`
-  abo abos anal anus anuses ass asses asshole assholes chink chinks chinky cum cums cocky cocks cretin cretins crap craps crapped crappy crapping darky
-  darkies dago dagos dagoes dick dicks erect erection erections gook gooks gypped gyp gyps gypping homo homos horny jap japs jew jewed
-  jewing jews lesbo lesbos lynch lynched lynches lynching lynchings moron morons moronic mongoloid mongoloids nude nudes paki pakis
-  paddy papist papists pansy pansies poof poofs poofter poofters rectum semen sex sexed sexes sexing sexy sexier sexiest sperm sperms spic spics spick spicks squaw squaws
-  tit tits titty titties tard testes testicle testicles tart tarts slag slags hooker hookers strumpet harlot harlots scrotum crotch nazi nazis
-  coolie coolies halfcaste mulatto mulattos mulattoes octoroon piccaninny pickaninny raghead ragheads redskin redskins savage savages
-  suicide suicides suicidal incest molest molested molester molesters molesting molests pedophile pedophiles paedophile paedophiles
-`.trim().split(/\s+/));
-
 const dir = mkdtempSync(path.join(tmpdir(), 'words-'));
 const fetchTo = (file, url) => { execFileSync('curl', ['-fsSL', '-o', path.join(dir, file), url]); };
 const read = (file) => readFileSync(path.join(dir, file), 'latin1').split(/\s+/).filter((word) => /^[a-z]{2,}$/.test(word) && allowed(word));
@@ -81,7 +63,7 @@ try {
   /** 1 for the words everyone knows, to 3, or 0 for ones the simulated player never plays */
   const level = (word) => {
     const odd = word.length <= 3 && !enable.has(word); // SCOWL calls "un" and "ing" common
-    return odd || crude.test(word) || crudeWords.has(word) ? 0 : LEVELS.findIndex((highest) => (grades.get(word) ?? 99) <= highest) + 1;
+    return odd ? 0 : LEVELS.findIndex((highest) => (grades.get(word) ?? 99) <= highest) + 1;
   };
   const words = [...marks].sort(([a], [b]) => a < b ? -1 : 1).map(([word, accepted]) => ({ word, regions: accepted, level: level(word) }));
   writeFileSync(new URL('../src/words.txt', import.meta.url), encodeWords(words));
