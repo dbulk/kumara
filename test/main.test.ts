@@ -4,6 +4,10 @@ import { look, press, wait } from './browser.ts';
 
 await import('../src/main.ts'); // once there's a browser for it
 
+for (const side of ['clientWidth', 'clientHeight']) {
+  Object.defineProperty(HTMLElement.prototype, side, { get: () => 600 }); // jsdom lays nothing out
+}
+
 type Kumara = HTMLElement & { state: string };
 
 function open (): Kumara {
@@ -33,4 +37,18 @@ test('a paused game can be left for the menu, and resumed from there', () => {
   assert.equal(element.state, 'title');
   look(element).click('Resume');
   assert.equal(element.state, 'playing');
+});
+
+test('typing puts letters from the tray on the board, and Backspace takes them back', () => {
+  const element = open();
+  look(element).click('Play');
+  const loose = (): number => element.shadowRoot?.querySelectorAll('.tile.loose').length ?? 0;
+  assert.equal(loose(), 21);
+  press('k');
+  press('u');
+  assert.equal(loose(), 19);
+  press('z'); // there isn't one
+  assert.equal(loose(), 19);
+  press('Backspace');
+  assert.equal(loose(), 20);
 });
