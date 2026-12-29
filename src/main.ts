@@ -1,9 +1,12 @@
 import { el } from '@dbulk/game-shell';
 import { Shell, type Content } from '@dbulk/game-shell/shell';
 import { Board } from './board.ts';
+import { Bot, skills, type BotState } from './bot.ts';
 import { Clock } from './clock.ts';
 import { Grid } from './grid.ts';
 import { Choices } from './options.ts';
+import { finalGrid, Peek } from './pictures.ts';
+import { Rival } from './rival.ts';
 import { LocalTable, type Seat } from './seat.ts';
 import styles from './styles.ts';
 import { Table, type News, type Options, type Placed, type TableState } from './table.ts';
@@ -21,14 +24,21 @@ interface Game {
 }
 
 interface Saved {
-  readonly version: 1;
+  readonly version: 2;
   readonly table: TableState;
   readonly played: number; // ms
   readonly grid: readonly Placed[];
   readonly tray: readonly number[];
+  readonly rival: BotState;
+  /** What was last seen of the other grid */
+  readonly shape: Shape;
 }
 
-const PLAYER = 0; // the person's seat at a table in this browser
+type Shape = Pick<Extract<News, { type: 'shape' }>, 'squares' | 'left'>;
+
+// The seats at a table in this browser
+const PLAYER = 0;
+const RIVAL = 1;
 const REPLANT_NEEDS = 3;
 
 class KumaraGame extends Shell {
@@ -38,6 +48,8 @@ class KumaraGame extends Shell {
     onReplant: (id) => { this.game?.seat.send({ type: 'replant', id }); }
   });
   private readonly bag = el('p', { className: 'bag' });
+  private readonly peek = new Peek();
+  private readonly finals = el('div', { className: 'finals', tabIndex: 0 });
   private readonly picker = new Choices(this.store);
   protected readonly choices = this.picker.element;
   private readonly sizes = new ResizeObserver(() => { this.fitBox(); });
@@ -47,6 +59,10 @@ class KumaraGame extends Shell {
   private game: Game | null = null;
   private local: LocalTable | null = null;
   private clock = new Clock();
+  private rival: Rival | null = null;
+  private shape: Shape = { squares: [], left: 0 };
+  /** Until the words have loaded, as it can't play without them */
+  private rivalState: BotState | null = null;
 
   constructor () {
     super({
@@ -56,6 +72,7 @@ class KumaraGame extends Shell {
       channels: [] // no sounds yet
     });
     this.page.prepend(this.board.element); // before the header, which goes over it on a phone held sideways
+    this.board.element.append(this.peek.element);
     this.page.querySelector('header h1')?.after(this.bag);
     this.sizes.observe(this.board.element);
   }
@@ -68,14 +85,19 @@ class KumaraGame extends Shell {
 
   protected newGame (): void {
     this.clock = new Clock();
-    const local = new LocalTable(Table.start(this.picker.chosen, 1, Math.floor(Math.random() * 2 ** 32), 0), () => this.clock.now);
-    this.sit(local);
+    const { english, length, level } = this.picker.chosen;
+    const seed = (): number => Math.floor(Math.random() * 2 ** 32);
+    const local = new LocalTable(Table.start({ english, length }, 2, seed(), 0), () => this.clock.now);
+    const table = local.table.state;
+    this.sit(local, { ...Bot.fresh(level, seed()), hand: [...table.hands[RIVAL]], bag: table.bag.length });
     local.open();
+    this.seatRival();
   }
 
   protected setPlaying (playing: boolean): void {
     this.clock.run(playing);
-    this.board.element.classList.toggle('covered', this.state === 'paused');
+    this.rival?.run(playing);
+    this.board.element.classList.toggle('covered', !playing); // at the end too, as both grids are shown over it
     if (!playing) {
       this.board.stop();
       this.save();
@@ -83,7 +105,10 @@ class KumaraGame extends Shell {
     }
     this.fitBox();
     if (this.words === null) {
-      this.load().then(() => { this.refresh(); }, () => {
+      this.load().then(() => {
+        this.refresh();
+        this.seatRival();
+      }, () => {
         if (this.state === 'playing') {
           this.interrupt('No words', ['The list of words didn’t load. Check your connection.'], 'Try Again');
         }
@@ -99,9 +124,10 @@ class KumaraGame extends Shell {
 
   protected helpContent (): Content {
     return [
-      'Build a crossword from your letters. Every run of two or more, across and down, has to be a word. There are no turns.',
-      'When all your letters are in place, Dig! for another. That’s when the words are checked. Use up the bag to win.',
+      'Race to build a crossword from your letters. Every run of two or more, across and down, has to be a word. There are no turns.',
+      'When all your letters are in place, Dig! That’s when the words are checked. Then everyone draws a letter. When there are too few left to go around, the next to finish wins.',
       'Stuck with a letter? Tap it and then Replant, or drag it there. It goes back in the bag, and you draw three.',
+      'The small picture is the shape of the other grid when someone last dug.',
       'Drag a letter, or tap it and then a square. To move a word, tap one of its letters, then drag the round handle at its start. Pinch to zoom.',
       'With a keyboard, move with the arrows and type. Words go the way of the last arrow. Enter digs, and Shift with a letter replants it.'
     ];
@@ -126,10 +152,22 @@ class KumaraGame extends Shell {
   }
 
   /** Takes the person's seat, to hear the news from it */
-  private sit (local: LocalTable): void {
+  private sit (local: LocalTable, rivalState: BotState): void {
+    this.rival?.stop();
+    this.rival = null;
+    this.rivalState = rivalState;
     this.local = local;
     const seat = local.seats[PLAYER];
     seat.onnews = (news) => { this.hear(seat, news); };
+  }
+
+  private seatRival (): void {
+    const { local, words, rivalState } = this;
+    if (local !== null && words !== null && rivalState !== null && this.rival === null) {
+      const { english } = local.table.state.options;
+      this.rival = new Rival(local.seats[RIVAL], this.clock, rivalState, words.known(english, skills[rivalState.level].words));
+      this.rival.run(this.state === 'playing');
+    }
   }
 
   private hear (seat: Seat, news: News): void {
@@ -137,6 +175,7 @@ class KumaraGame extends Shell {
       const { options, player, players, bag, letters } = news;
       this.game = { options, seat, player, players, bag, grid: new Grid(letters), over: false };
       this.board.show(this.game.grid);
+      this.showShape({ squares: [], left: letters.length });
       this.refresh();
       this.save();
       return;
@@ -155,14 +194,36 @@ class KumaraGame extends Shell {
         game.grid.add(news.letters);
         game.bag = news.bag;
         this.refresh();
+        if (news.type === 'dug') {
+          const { placed } = this;
+          game.seat.send({ type: 'shape', squares: placed.map(([, x, y]) => [x, y]), left: game.grid.letters.length - placed.length });
+        }
+        if (news.type === 'dug' && news.by !== game.player) {
+          this.board.say(`They dug! You draw ${news.letters[0].letter}`);
+        }
+        break;
+      case 'shape':
+        this.showShape(news);
+        break;
+      case 'shown':
+        this.finals.append(finalGrid(news.player === game.player ? 'You' : 'Them', news.shown));
         break;
       case 'over':
         game.over = true;
-        this.save();
+        this.finals.replaceChildren(finalGrid(news.winner === game.player ? 'You' : 'Them', news.shown));
+        if (news.winner !== game.player) {
+          game.seat.send({ type: 'show', grid: this.placed });
+        }
         this.finish(news.winner === game.player ? 'Kūmara!' : 'They got there first', { note: `It took ${duration(news.seconds)}.` });
+        this.shadowRoot?.querySelector('dialog > .primary')?.before(this.finals); // the shell only takes text
         break;
     }
     this.save();
+  }
+
+  private showShape ({ squares, left }: Shape): void {
+    this.shape = { squares, left };
+    this.peek.show(squares, left);
   }
 
   /** Shows what's changed besides the player's own moves */
@@ -187,31 +248,34 @@ class KumaraGame extends Shell {
   }
 
   private save (): void {
-    if (this.game === null || this.local === null) {
+    const rival = this.rival?.state ?? this.rivalState;
+    if (this.game === null || this.local === null || rival === null) {
       return;
     }
     const saved: Saved | null = this.game.over
       ? null
-      : { version: 1, table: this.local.table.state, played: this.clock.now, grid: this.placed, tray: this.board.order };
+      : { version: 2, table: this.local.table.state, played: this.clock.now, grid: this.placed, tray: this.board.order, rival, shape: this.shape };
     this.store.save('game', saved);
   }
 
   /** Brings back the saved game, if there's one */
   private restore (): boolean {
     const saved = this.store.load('game') as Saved | null;
-    if (saved?.version !== 1) {
+    if (saved?.version !== 2) {
       return false;
     }
-    const { table, played, grid: placed, tray } = saved;
+    const { table, played, grid: placed, tray, rival, shape } = saved;
     const grid = new Grid(table.hands[PLAYER]);
     placed.forEach(([id, x, y]) => { grid.move([id], { x, y }); });
     this.clock = new Clock(played);
     const local = new LocalTable(new Table(table), () => this.clock.now);
     this.game = { options: table.options, seat: local.seats[PLAYER], player: PLAYER, players: table.hands.length, bag: table.bag.length, grid, over: false };
-    this.sit(local);
+    this.sit(local, rival);
     this.board.show(grid);
     this.board.order = tray;
+    this.showShape(shape);
     this.refresh();
+    this.seatRival();
     return true;
   }
 
