@@ -15,7 +15,7 @@
     <kumara-game></kumara-game>
     <script src="./main.ts" type="module"></script>
     <script type="module">
-      if (import.meta.env.DEV) { // a pretend server that joins two tabs
+      if (import.meta.env.DEV) { // a pretend server that joins tabs
         const { devRooms } = await import('./dev-rooms.ts');
         document.querySelector('kumara-game').rooms = devRooms;
       }

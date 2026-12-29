@@ -1,12 +1,12 @@
-import type { FromPlayer, RoomNews, SyncNews, ToPlayer } from './room.ts';
+import type { FromPlayer, RoomNews, RoomOptions, SyncNews, ToPlayer } from './room.ts';
 import type { Seat } from './seat.ts';
-import type { News, Options } from './table.ts';
+import type { News } from './table.ts';
 
 /** Set by a page that can connect players. See the README. */
 export interface Rooms {
   /** The code in the link that opened the page, if one did */
   readonly invited: string | null;
-  create: (options: Options) => Promise<Room>;
+  create: (options: RoomOptions) => Promise<Room>;
   /** Also comes back to a room, if this tab was in it. Rejects if it's full or gone. */
   join: (code: string) => Promise<Room>;
 }

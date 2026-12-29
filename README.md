@@ -1,6 +1,6 @@
 # Kūmara
 
-Dig up letters and race to build a crossword, against a friend, or a simulated player. There are no turns: whenever all your letters make words you dig, and everyone draws another.
+Dig up letters and race to build a crossword, against up to three friends, or a simulated player. There are no turns: whenever all your letters make words you dig, and everyone draws another.
 
 ## Put it on your site
 
@@ -13,7 +13,7 @@ Unzip the [latest release](https://github.com/dbulk/kumara/releases/latest) into
 
 It fills the box it's given, so give it a height, and follows the light or dark setting. The `index.html` in the folder plays it on a page of its own. `icon.svg` and `apple-touch-icon.png` are the game's icons, for your pages to use. Keep the `assets` folder beside the script, as the words and the simulated player are in it.
 
-The game being played, the last choices and the sound setting are kept in `localStorage`, under keys starting with `kumara:`. During a game with a friend, its code and where your letters are go in `sessionStorage`, to come back with after a reload. The game sends nothing anywhere by itself. If you connect players, as below, their moves go through your server.
+The game being played, the last choices and the sound setting are kept in `localStorage`, under keys starting with `kumara:`. During a game with friends, its code and where your letters are go in `sessionStorage`, to come back with after a reload. The game sends nothing anywhere by itself. If you connect players, as below, their moves go through your server.
 
 ### Your name or logo
 
@@ -31,19 +31,19 @@ By itself the game has its own sound button. Set `effects-volume`, from 0 to 1, 
 document.querySelector('kumara-game').setAttribute('effects-volume', '0.5');
 ```
 
-### Playing with a friend
+### Playing with friends
 
-Two people can play if your page can connect them. Set the element's `rooms` property, and the start screen offers a friend first. Without it, there's only the simulated player.
+Two to four people can play if your page can connect them. Set the element's `rooms` property, and the start screen offers friends first. Without it, there's only the simulated player.
 
 ```ts
 interface Rooms {
   readonly invited: string | null;              // the code in the link that opened the page, if one did
-  create (options: Options): Promise<Room>;     // the game's choices, to pass on to the server
+  create (options: RoomOptions): Promise<Room>; // the game's choices, with how many players, to pass on to the server
   join (code: string): Promise<Room>;           // also comes back to a room; rejects if it's full or gone
 }
 interface Room {
   readonly code: string;
-  readonly link: string;                        // for a friend to open
+  readonly link: string;                        // for friends to open
   send (message: string): void;
   onmessage: ((message: string) => void) | null; // keep what comes before it's set
   onclose: (() => void) | null;                 // the connection was lost; the game then joins again
@@ -67,11 +67,13 @@ JSON.stringify(room.state);                     // all there is to it, and new G
 ```
 
 - `sendings` is a list of `{ to, message }`: a player's number, and a string to send them.
-- The key is a random string that the browser makes up for one room and keeps to come back with. Keep it from the other player.
+- The key is a random string that the browser makes up for one room and keeps to come back with. Keep it from the other players.
+- The game starts when everyone who's there is ready, so whoever opened the room can start it before it's full. Nobody can join while it's going.
+- With three or four, the rest play on without someone who leaves, or is away for a minute.
 - If a player joins again before their old connection is known to be lost, close the old one without calling `drop`.
 - The room checks every message, and that players hold the letters they place. It trusts them on whether their words are words. Limiting how many messages and rooms there are is up to your server.
 
-`src/dev-rooms.ts` is a small example, which joins two tabs of one browser with no server. `npm start` uses it.
+`src/dev-rooms.ts` is a small example, which joins tabs of one browser with no server. `npm start` uses it.
 
 ## Development
 

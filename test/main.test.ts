@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { GameRoom, type Sending } from '../src/room.ts';
+import type { Room, Rooms } from '../src/online.ts';
 import { look, press, settle, wait } from './browser.ts';
 
 await import('../src/main.ts'); // once there's a browser for it
@@ -16,7 +18,7 @@ globalThis.fetch = () => online ? Promise.resolve(new Response(wordFile)) : Prom
 /** A simulated player that never gets round to anything. rival.test.ts has one that does. */
 globalThis.Worker = class { postMessage (): void {} terminate (): void {} } as unknown as typeof Worker;
 
-type Kumara = HTMLElement & { state: string };
+type Kumara = HTMLElement & { state: string, rooms?: Rooms };
 
 async function open (keep = false): Promise<Kumara> {
   document.body.replaceChildren(); // the last one saves as it goes
@@ -167,4 +169,88 @@ test('without the words it says so, and tries again', async () => {
   look(element).click('Try Again');
   await settle();
   assert.equal(element.state, 'playing');
+});
+
+/** A page that connects this player, 0, to a room whose others are played by hand */
+class Host implements Rooms {
+  readonly invited = null;
+  room: GameRoom | null = null;
+  private readonly connection: Room = {
+    code: 'abc', link: 'https://example.com/?room=abc', onmessage: null, onclose: null, leave () {},
+    send: (message) => { this.pass(this.server.receive(0, message, 0)); }
+  };
+
+  get server (): GameRoom {
+    assert.ok(this.room !== null);
+    return this.room;
+  }
+
+  async create (options: object): Promise<Room> {
+    this.room = GameRoom.create(options, 1);
+    const joined = this.server.join('0', 0);
+    setImmediate(() => { this.pass(joined?.sendings ?? []); });
+    return this.connection;
+  }
+
+  async join (): Promise<Room> {
+    throw new Error('It has gone');
+  }
+
+  come (key: string): void {
+    this.pass(this.server.join(key, 0)?.sendings ?? []);
+  }
+
+  send (player: number, message: object): void {
+    this.pass(this.server.receive(player, JSON.stringify(message), 0));
+  }
+
+  private pass (sendings: readonly Sending[]): void {
+    sendings.filter(({ to }) => to === 0).forEach(({ message }) => { this.connection.onmessage?.(message); });
+  }
+}
+
+async function openRoom (players: string): Promise<{ element: Kumara, host: Host }> {
+  const element = await open();
+  const host = new Host();
+  element.rooms = host;
+  await settle();
+  look(element).click(players);
+  look(element).click('Play');
+  await settle();
+  await settle();
+  wait(1);
+  return { element, host };
+}
+
+const peeks = (element: Kumara): string[] => find(element, '.peek').map((peek) => peek.textContent ?? '');
+
+test('a room for four can be started by its maker with three, and goes on when one leaves', async () => {
+  const { element, host } = await openRoom('4');
+  assert.equal(look(element).title, 'Play with friends');
+  host.come('1');
+  host.come('2');
+  assert.equal(look(element).title, '3 of 4 are here');
+  host.send(1, { type: 'ready', ready: true });
+  host.send(2, { type: 'ready', ready: true });
+  wait(1);
+  look(element).click('Start Now');
+  assert.equal(element.state, 'playing');
+  assert.deepEqual(peeks(element), ['Gold21 left', 'Purple21 left']);
+  host.send(1, { type: 'leave' });
+  assert.equal(message(element), 'Gold has left the game');
+  assert.deepEqual(peeks(element), ['Purple21 left']);
+  host.send(2, { type: 'leave' });
+  assert.equal(look(element).title, 'Everyone else left, so you win');
+});
+
+test('with only two they have no names', async () => {
+  const { element, host } = await openRoom('2 Players');
+  host.come('1');
+  assert.equal(look(element).title, 'You’re both here');
+  wait(1);
+  look(element).click('Start');
+  host.send(1, { type: 'ready', ready: true });
+  assert.deepEqual(peeks(element), ['They have 21 left']);
+  host.send(1, { type: 'leave' });
+  assert.equal(look(element).title, 'They left, so you win');
 });
