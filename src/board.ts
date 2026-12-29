@@ -77,6 +77,7 @@ export class Board {
   private readonly finish = el('div', { className: 'finish' }, this.loadingText, this.digButton);
   private readonly replantButton = el('button', { type: 'button', className: 'replant' }, 'Replant');
   private readonly message = el('div', { className: 'message', role: 'status' });
+  private readonly standing = el('p', { className: 'standing', role: 'status', hidden: true });
   private readonly handlers: BoardHandlers;
   private status: Status = { isWord: null, last: false, canReplant: false };
   /** What was wrong at the last dig, until a letter moves */
@@ -120,7 +121,7 @@ export class Board {
       viewButton('Fit', 'Fit', () => { this.fit(); })
     ];
     this.element.append(this.squares, this.targets, this.cursorBox, this.handles.across, this.handles.down, this.panel,
-      el('div', { className: 'views' }, ...buttons), this.replantButton, this.message);
+      el('div', { className: 'views' }, ...buttons), this.replantButton, this.message, this.standing);
     this.gestures = new Gestures<Held>(this.element, {
       find: this.find,
       tap: this.tap,
@@ -172,10 +173,16 @@ export class Board {
     this.message.replaceChildren(el('span', {}, text));
   }
 
+  /** Shows something for as long as it's so, or stops */
+  notice (text: string | null): void {
+    this.standing.textContent = text;
+    this.standing.hidden = text === null;
+  }
+
   /** Digs, or shows why not. Nothing says a word is wrong before this. */
   dig (): void {
     const { grid, status: { isWord } } = this;
-    if (grid === undefined || isWord === null) {
+    if (grid === undefined || isWord === null || grid.letters.length === 0) {
       return;
     }
     if (this.tray.ids.length > 0) {
@@ -398,7 +405,7 @@ export class Board {
   /** Dig is in the tray's place once that's empty */
   private showDig (): void {
     const { isWord, last } = this.status;
-    this.finish.hidden = this.tray.ids.length > 0;
+    this.finish.hidden = this.tray.ids.length > 0 || this.grid?.letters.length === 0;
     this.digButton.hidden = isWord === null;
     this.digButton.textContent = last ? 'Kūmara!' : 'Dig!';
     this.loadingText.hidden = isWord !== null;
