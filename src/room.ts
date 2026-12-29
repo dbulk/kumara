@@ -18,6 +18,8 @@ export interface RoomNews {
   readonly maker: number | null;
   /** Null for a seat nobody has taken */
   readonly players: ReadonlyArray<{
+    /** What they're called, or '' if they haven't said */
+    readonly name: string;
     readonly here: boolean;
     /** Whether they've pressed Start, or Play Again */
     readonly ready: boolean;
@@ -39,7 +41,7 @@ export interface SyncNews {
 export type ToPlayer = News | RoomNews | SyncNews;
 
 /** What a player sends besides their moves */
-export type FromPlayer = Move | { readonly type: 'ready', readonly ready: boolean } | { readonly type: 'leave' };
+export type FromPlayer = Move | { readonly type: 'ready', readonly ready: boolean } | { readonly type: 'name', readonly name: string } | { readonly type: 'leave' };
 
 /** A message for a player, to send if they're connected */
 export interface Sending { readonly to: number, readonly message: string }
@@ -47,6 +49,7 @@ export interface Sending { readonly to: number, readonly message: string }
 interface Seated {
   /** What they made up to come back with. Nobody else sees it. */
   readonly key: string;
+  name?: string;
   here: boolean;
   ready: boolean;
   /** When the others stop waiting for them, if they aren't back, in ms */
@@ -73,6 +76,7 @@ const AWAY = 60_000; // ms to come back in
 /** Characters in a message. A server can turn down longer ones before they get here. */
 export const LONGEST_MESSAGE = 8000;
 const LONGEST_KEY = 100;
+export const LONGEST_NAME = 12;
 
 export class GameRoom {
   readonly state: RoomState;
@@ -109,7 +113,7 @@ export class GameRoom {
         return null;
       }
     }
-    seats[player] = { key, here: true, ready: false, due: null };
+    seats[player] = { key, name: back ? seats[player]?.name : '', here: true, ready: false, due: null };
     const maker = this.maker === null ? null : seats[this.maker];
     if (maker === null) {
       this.state.maker = player;
@@ -133,6 +137,13 @@ export class GameRoom {
       state.seats[player] = null;
       const opening = this.startIfReady(now);
       return [...news, ...this.view(now), ...opening].filter(({ to }) => to !== player);
+    }
+    if (move.type === 'name') {
+      if (this.playing) {
+        return [];
+      }
+      seat.name = move.name;
+      return this.view(now);
     }
     if (move.type === 'ready') {
       if (this.playing) {
@@ -265,12 +276,16 @@ export class GameRoom {
   private view (now: number): Sending[] {
     const { seats, options } = this.state;
     const players = seats.map((seat) => seat === null ? null
-      : { here: seat.here, ready: seat.ready, left: seat.due === null || !this.playing ? null : Math.max(Math.ceil((seat.due - now) / 1000), 0) });
+      : { name: seat.name ?? '', here: seat.here, ready: seat.ready, left: seat.due === null || !this.playing ? null : Math.max(Math.ceil((seat.due - now) / 1000), 0) });
     return seats.flatMap((seat, you) => seat === null ? [] : [send(you, { type: 'room', you, options, playing: this.playing, maker: this.maker, players })]);
   }
 }
 
 const send = (to: number, news: ToPlayer): Sending => ({ to, message: JSON.stringify(news) });
+
+/** A name on one line, without characters that can't be seen, as some turn the text around them back to front */
+const tidy = (name: string): string =>
+  [...name.normalize('NFC').replace(/\s/g, ' ').replace(/\p{C}/gu, '').replace(/ +/g, ' ').trim()].slice(0, LONGEST_NAME).join('').trim();
 
 const isWhole = (value: unknown): value is number => Number.isSafeInteger(value);
 const isListOf = (value: unknown, width: number): value is number[][] =>
@@ -290,13 +305,14 @@ function readMessage (message: string): FromPlayer | null {
   if (typeof data !== 'object' || data === null) {
     return null;
   }
-  const { type, grid, id, squares, left, ready } = data;
+  const { type, grid, id, squares, left, ready, name } = data;
   switch (type) {
     case 'dig':
     case 'show': return isListOf(grid, 3) ? { type, grid: grid as unknown as Placed[] } : null;
     case 'replant': return isWhole(id) ? { type, id } : null;
     case 'shape': return isListOf(squares, 2) && isWhole(left) && left >= 0 ? { type, squares: squares as unknown as Array<[number, number]>, left } : null;
     case 'ready': return typeof ready === 'boolean' ? { type, ready } : null;
+    case 'name': return typeof name === 'string' ? { type, name: tidy(name) } : null;
     case 'leave': return { type };
     default: return null;
   }
