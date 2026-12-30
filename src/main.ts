@@ -1,4 +1,4 @@
-import { el } from '@dbulk/game-shell';
+import { el, link } from '@dbulk/game-shell';
 import { Shell, type Content } from '@dbulk/game-shell/shell';
 import { makeGarden } from './backdrop.ts';
 import { Board } from './board.ts';
@@ -53,6 +53,15 @@ type Shape = Pick<Extract<News, { type: 'shape' }>, 'squares' | 'left'>;
 const PLAYER = 0;
 const RIVAL = 1;
 const REPLANT_NEEDS = 3;
+
+const REPO = 'https://github.com/dbulk/kumara';
+
+const credits = (): Content => [
+  el('p', {}, 'Made by ', link('Dave Bulkin', 'https://dave.bulkin.net'),
+    '\nCode on ', link('GitHub', REPO), ', under the ', link('MIT license', `${REPO}/blob/main/LICENSE`)),
+  el('p', {}, 'Words from ', link('SCOWL', 'https://wordlist.aspell.net/'), ', copyright 2000-2018 by Kevin Atkinson, and ENABLE'),
+  el('p', {}, 'The logo is in ', link('Titan One', 'https://fonts.google.com/specimen/Titan+One'), ', copyright 2011 by Rodrigo Fuenzalida, under the SIL Open Font License')
+];
 
 class KumaraGame extends Shell {
   protected readonly sound = new Sound(this.volume);
@@ -236,11 +245,7 @@ class KumaraGame extends Shell {
   }
 
   protected creditsContent (): Content {
-    return [
-      'Made by Dave Bulkin\nCode under the MIT license',
-      'Words from SCOWL, copyright 2000-2018 by Kevin Atkinson, and ENABLE',
-      'The logo is in Titan One, copyright 2011 by Rodrigo Fuenzalida, under the SIL Open Font License'
-    ];
+    return credits();
   }
 
   protected pauseContent (): Content {
