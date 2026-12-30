@@ -17,7 +17,7 @@ export class LocalTable {
   constructor (table: Table, now: () => number) {
     this.table = table;
     this.now = now;
-    this.seats = Array.from({ length: table.players }, (_, player): Seat => ({
+    this.seats = Array.from({ length: table.state.hands.length }, (_, player): Seat => ({
       send: (move) => { this.deliver(table.move(player, move, this.now())); },
       onnews: null
     }));

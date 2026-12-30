@@ -3,7 +3,7 @@
 
 export type Length = 'full' | 'short';
 
-interface Mix { readonly letters: string, /** how many each player starts with */ readonly hand: number }
+interface Mix { /** For two players */ readonly letters: string, /** how many each player starts with */ readonly hand: number }
 
 const bag = (counts: string): string => counts.split(' ').map((count) => count[0].repeat(Number(count.slice(1)))).join('');
 
@@ -17,3 +17,10 @@ export const mixes: Readonly<Record<Length, Mix>> = {
     letters: bag('E8 A6 I5 O5 U3 R5 S5 T4 L4 N4 D3 C2 G2 H2 M2 P2 B2 F1 W1 Y1 K1 V1 J1 X1 Z1')
   }
 };
+
+/** It grows with the players, so that a game takes as many digs. Half of it is every other letter, which keeps the mix. */
+export function bagFor (length: Length, players: number): string[] {
+  const letters = [...mixes[length].letters];
+  const half = letters.filter((_, i) => i % 2 === 0);
+  return [...Array.from({ length: Math.floor(players / 2) }, () => letters).flat(), ...players % 2 === 1 ? half : []];
+}

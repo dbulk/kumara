@@ -20,23 +20,48 @@ function drawing (spots: readonly Spot[], least: number): SVGSVGElement {
   return svg;
 }
 
-/** The other player's grid while playing: its shape, and how many letters they have left to place */
-export class Peek {
-  readonly element = el('div', { className: 'peek' });
+/** Each player's when there are more than two, by number, and what they're called if they don't say. They're the skins kūmara come in. */
+export const COLORS = ['Red', 'Gold', 'Purple', 'Orange'] as const;
+export type Color = typeof COLORS[number];
 
-  show (squares: readonly Spot[], left: number): void {
+const paint = (element: HTMLElement, color: Color | null): void => {
+  if (color !== null) {
+    element.style.setProperty('--skin', `var(--${color.toLowerCase()})`);
+  }
+};
+
+/** The others' grids while playing: their shapes, and how many letters they have left to place */
+export class Peeks {
+  readonly element = el('div', { className: 'peeks' });
+  private readonly shown = new Map<number, HTMLElement>();
+
+  show (player: number, name: string | null, color: Color | null, squares: readonly Spot[], left: number): void {
     const picture = drawing(squares, 12);
     picture.setAttribute('role', 'img');
-    picture.setAttribute('aria-label', 'The shape of their grid');
-    this.element.replaceChildren(picture, el('p', {}, `They have ${left} left`));
+    picture.setAttribute('aria-label', name === null ? 'The shape of their grid' : `The shape of ${name}’s grid`);
+    const peek = el('div', { className: 'peek' }, picture,
+      ...name === null ? [el('p', {}, `They have ${left} left`)] : [el('p', { className: 'name' }, name), el('p', {}, `${left} left`)]);
+    paint(peek, color);
+    this.shown.set(player, peek);
+    this.element.replaceChildren(...[...this.shown].sort(([a], [b]) => a - b).map(([, other]) => other));
+  }
+
+  /** Only these are still playing */
+  keep (players: readonly number[]): void {
+    for (const [player, peek] of this.shown) {
+      if (!players.includes(player)) {
+        peek.remove();
+        this.shown.delete(player);
+      }
+    }
   }
 }
 
 /** A grid with its letters, for the end */
-export function finalGrid (name: string, { grid, loose }: Shown): HTMLElement {
+export function finalGrid (title: string, color: Color | null, { grid, loose }: Shown): HTMLElement {
   const picture = drawing(grid.map(([, x, y]) => [x, y]), 8);
   picture.setAttribute('role', 'img');
-  picture.setAttribute('aria-label', `${name}: the final grid`);
+  picture.setAttribute('aria-label', `${title}: the final grid`);
   for (const [letter, x, y] of grid) {
     const text = document.createElementNS(NS, 'text');
     text.setAttribute('x', String(x + 0.5));
@@ -44,5 +69,7 @@ export function finalGrid (name: string, { grid, loose }: Shown): HTMLElement {
     text.textContent = letter;
     picture.append(text);
   }
-  return el('figure', {}, el('figcaption', {}, name), picture, el('p', {}, loose === '' ? 'Every letter placed' : `Left over: ${[...loose].join(' ')}`));
+  const figure = el('figure', {}, el('figcaption', {}, title), picture, el('p', {}, loose === '' ? 'Every letter placed' : `Left over: ${[...loose].join(' ')}`));
+  paint(figure, color);
+  return figure;
 }

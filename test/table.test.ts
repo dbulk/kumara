@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { joined } from '../src/grid.ts';
-import { mixes } from '../src/mix.ts';
+import { bagFor, mixes } from '../src/mix.ts';
 import { Table, type Delivery, type Move, type Placed } from '../src/table.ts';
 
 const options = { english: 'us', length: 'full' } as const;
@@ -112,6 +112,37 @@ test('a seed and moves replay exactly, even through JSON halfway', () => {
   };
   assert.equal(play(false), play(true));
   assert.notEqual(JSON.stringify(start(1).state.bag), JSON.stringify(start(2).state.bag));
+});
+
+test('the bag grows with the players, in the same mix', () => {
+  assert.deepEqual([2, 3, 4].map((players) => bagFor('full', players).length), [144, 216, 288]);
+  assert.deepEqual([2, 3, 4].map((players) => bagFor('short', players).length), [72, 108, 144]);
+  const count = (letters: readonly string[], letter: string): number => letters.filter((other) => other === letter).length;
+  for (const letter of new Set(mixes.full.letters)) {
+    assert.ok(Math.abs(count(bagFor('full', 3), letter) - count([...mixes.full.letters], letter) * 1.5) <= 0.5, letter);
+  }
+});
+
+test('when one of three leaves, their letters go back and the others play on', () => {
+  const table = start(1, 3);
+  const before = letters(table);
+  const news = table.resign(0, 0);
+  assert.deepEqual(news.map(({ to, news }) => [to, news]), [1, 2].map((to) => [to, { type: 'left', player: 0, players: [1, 2], bag: 216 - 42 }]));
+  assert.equal(letters(table), before);
+  assert.deepEqual(table.move(0, { type: 'dig', grid: [] }, 0), []); // no letters left isn't a win
+  assert.deepEqual(dig(table, 2).map(({ to }) => to), [1, 2]);
+  assert.deepEqual(table.state.hands.map((hand) => hand.length), [0, 22, 22]);
+  table.state.bag.length = 2; // enough for two
+  assert.equal(dig(table, 1)[0].news.type, 'dug');
+  const [{ news: over }] = table.resign(1, 0);
+  assert.ok(over.type === 'over' && over.winner === 2);
+});
+
+test('numbers that are out from the start are dealt nothing', () => {
+  const table = Table.start(options, 4, 1, 0, [1]);
+  assert.deepEqual(table.state.hands.map((hand) => hand.length), [21, 0, 21, 21]);
+  assert.equal(table.state.bag.length, 216 - 63);
+  assert.deepEqual(table.opening().map(({ to }) => to), [0, 2, 3]);
 });
 
 test('squares are joined by their sides, not corners', () => {

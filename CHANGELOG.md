@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.0 - 2026-12-29
+
+- Credits links to the game's code, its license and what it's made with, each in a new tab
+- For sites: your logo goes on the credits page, with `credits-logo` and `credits-logo-dark`. `byline-logo` and `byline-logo-dark` are gone
+- Play with up to three friends. The bag grows with the players, and each has a color of kūmara
+- Type a name before the start, if you like, for your friends to see
+- Whoever opens a game for three or four can start it before everyone has come, and it goes on if someone leaves
+- After a game, a new friend can take the place of one who has gone
+- If the connection was lost while waiting to start, Start is offered again
+
 ## v0.1.0 - 2026-12-28
 
 - Build a crossword on a garden bed, by finger, mouse or keyboard, with letters cut into kūmara, kept in a kete
