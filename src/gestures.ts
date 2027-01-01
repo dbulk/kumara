@@ -146,15 +146,14 @@ export class Gestures<T> {
     }
   };
 
-  /** Two fingers on a trackpad pan, and pinching them comes as a wheel with Ctrl held */
+  /** A mouse's wheel zooms. So do two fingers on a trackpad, as nothing tells them apart. Pinching them comes as a wheel with Ctrl held. */
   private readonly wheel = (event: WheelEvent): void => {
     event.preventDefault();
-    const lines = event.deltaMode === 1 ? 16 : 1;
-    if (event.ctrlKey || event.metaKey) {
-      const by = Math.min(Math.max(event.deltaY * lines, -30), 30); // a notch of a mouse's wheel is far more than a pinch
-      this.handlers.zoom(Math.exp(-by * 0.01), this.point(event));
-    } else {
-      this.handlers.pan(-event.deltaX * lines, -event.deltaY * lines);
+    const by = event.deltaY * (event.deltaMode === 1 ? 33 : 1); // some browsers count in lines, three to a notch
+    const pinch = event.ctrlKey || event.metaKey;
+    const [most, speed] = pinch ? [30, 0.01] : [120, 0.002]; // a notch is about 100, far more than a pinch
+    if (by !== 0) {
+      this.handlers.zoom(Math.exp(-Math.min(Math.max(by, -most), most) * speed), this.point(event));
     }
   };
 }

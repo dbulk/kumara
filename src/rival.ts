@@ -41,7 +41,7 @@ export class Rival {
         return;
       }
       // If there's been another dig since, the table ignores this, and hears of that one's soon
-      this.seat.send({ type: 'shape', squares: data.placed.map(([, x, y]) => [x, y]), left: this.state.hand.length - data.placed.length });
+      this.seat.send({ type: 'shape', squares: data.placed.map(([, x, y]) => [x, y]) });
       this.schedule();
     };
     seat.onnews = (news) => {
