@@ -82,7 +82,7 @@ test('someone who drops out can come back to their letters', () => {
   const server = new Server();
   server.begin();
   server.send(0, { type: 'dig', grid: server.line(0) });
-  server.send(1, { type: 'shape', squares: [[0, 0]], left: 15 });
+  server.send(1, { type: 'shape', squares: [[0, 0]] });
   const dropped = read(server.do((room) => room.drop(0, server.now)), 1) as RoomNews[];
   assert.equal(dropped[0].players[0]?.left, 60);
   server.now = 30_000;
@@ -196,7 +196,7 @@ test('a maker who is away when the first friend comes has a minute to be back', 
 
 test('when one of three leaves, the others play on', () => {
   const server = three();
-  server.send(1, { type: 'shape', squares: [[0, 0]], left: 14 });
+  server.send(1, { type: 'shape', squares: [[0, 0]] });
   const left = server.send(1, { type: 'leave' });
   assert.deepEqual(types(left, 0), ['left', 'room']);
   assert.deepEqual(types(left, 1), []);
@@ -269,7 +269,7 @@ test('nonsense is ignored', () => {
   server.begin();
   const before = server.do((room) => JSON.stringify(room.state));
   const bad = ['', 'null', '[]', '1', '{"type":"dig"}', '{"type":"dig","grid":[[1,2]]}', '{"type":"dig","grid":[[1,2,"3"]]}', '{"type":"replant","id":"1"}',
-    '{"type":"replant","id":1e99}', '{"type":"shape","squares":[[0,0]],"left":-1}', '{"type":"ready"}', '{"type":"name","name":5}', '{"type":"start"}', `"${'x'.repeat(LONGEST_MESSAGE)}"`];
+    '{"type":"replant","id":1e99}', '{"type":"shape","squares":[[0]]}', '{"type":"ready"}', '{"type":"name","name":5}', '{"type":"start"}', `"${'x'.repeat(LONGEST_MESSAGE)}"`];
   for (const message of bad) {
     assert.deepEqual(server.do((room) => room.receive(0, message, 0)), [], message.slice(0, 50));
   }

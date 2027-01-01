@@ -47,7 +47,7 @@ interface SavedRoom {
   readonly tray: readonly number[];
 }
 
-type Shape = Pick<Extract<News, { type: 'shape' }>, 'squares' | 'left'>;
+type Shape = Pick<Extract<News, { type: 'shape' }>, 'squares'>;
 
 // The seats at a table in this browser
 const PLAYER = 0;
@@ -97,7 +97,7 @@ class KumaraGame extends Shell {
   private clock = new Clock();
   private rival: Rival | null = null;
   /** What was last seen of the simulated player's grid */
-  private shape: Shape = { squares: [], left: 0 };
+  private shape: Shape = { squares: [] };
   private winner = 0;
   /** Until the words have loaded, as it can't play without them */
   private rivalState: BotState | null = null;
@@ -239,7 +239,7 @@ class KumaraGame extends Shell {
       'When all your letters are in place, Dig! That’s when the words are checked. Then everyone draws a letter. When there are too few left to go around, the next to finish wins.',
       'Stuck with a letter? Tap it and then Replant, or drag it there. It goes back in the bag, and you draw three.',
       'The small pictures are the shapes of the other grids when someone last dug.',
-      'Drag a letter, or tap it and then a square. To move a word, tap one of its letters, then drag the round handle at its start. Pinch to zoom.',
+      'Drag a letter, or tap it and then a square. To move a word, tap one of its letters, then drag the round handle at its start. Pinch or scroll to zoom.',
       'With a keyboard, move with the arrows and type. Words go the way of the last arrow. Enter digs, and Shift with a letter replants it.'
     ];
   }
@@ -314,7 +314,7 @@ class KumaraGame extends Shell {
         }
         if (news.type === 'dug') {
           const { placed } = this;
-          game.seat.send({ type: 'shape', squares: placed.map(([, x, y]) => [x, y]), left: game.grid.letters.length - placed.length });
+          game.seat.send({ type: 'shape', squares: placed.map(([, x, y]) => [x, y]) });
         }
         if (news.type === 'dug' && news.by !== game.player) {
           this.board.say(`${this.nameOf(news.by) ?? 'They'} dug! You draw ${news.letters[0].letter}`);
@@ -646,15 +646,15 @@ class KumaraGame extends Shell {
     }
   }
 
-  private showShape (player: number, { squares, left }: Shape): void {
-    this.shape = { squares, left };
-    this.peeks.show(player, this.nameOf(player), this.colorOf(player), squares, left);
+  private showShape (player: number, { squares }: Shape): void {
+    this.shape = { squares };
+    this.peeks.show(player, this.nameOf(player), this.colorOf(player), squares);
   }
 
   /** The others' grids before anything has been seen of them */
-  private showShapes ({ player, players, grid }: Game): void {
+  private showShapes ({ player, players }: Game): void {
     this.peeks.keep([]);
-    players.filter((other) => other !== player).forEach((other) => { this.showShape(other, { squares: [], left: grid.letters.length }); });
+    players.filter((other) => other !== player).forEach((other) => { this.showShape(other, { squares: [] }); });
   }
 
   /** Shows what's changed besides the player's own moves */
