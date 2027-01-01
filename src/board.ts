@@ -68,6 +68,7 @@ export class Board {
   private readonly panel = el('div', { className: 'tray' });
   private readonly targets = el('div', { className: 'targets' });
   private readonly cursorBox = el('div', { className: 'cursor' });
+  private readonly bandBox = el('div', { className: 'band', hidden: true });
   private readonly handles: Record<Direction, HTMLElement> = {
     across: el('div', { className: 'handle across' }),
     down: el('div', { className: 'handle down' })
@@ -93,6 +94,8 @@ export class Board {
   private layout: TrayLayout = layTray(0, { left: 0, top: 0, width: 0, height: 0 }, false, 1);
 
   private selected: readonly number[] = [];
+  /** What was selected before a rectangle was drawn, which adds to it */
+  private banded: readonly number[] | null = null;
   private cursor: Square = { x: 0, y: 0 };
   private direction: Direction = 'across';
   private typing = false; // whether the cursor shows
@@ -120,7 +123,7 @@ export class Board {
       viewButton('+', 'Zoom in', zoom(1.25), 'zoom'),
       viewButton('Fit', 'Fit', () => { this.fit(); })
     ];
-    this.element.append(this.squares, this.targets, this.cursorBox, this.handles.across, this.handles.down, this.panel,
+    this.element.append(this.squares, this.targets, this.cursorBox, this.bandBox, this.handles.across, this.handles.down, this.panel,
       el('div', { className: 'views' }, ...buttons), this.replantButton, this.message, this.standing);
     this.gestures = new Gestures<Held>(this.element, {
       find: this.find,
@@ -129,6 +132,8 @@ export class Board {
       drag: (point) => { if (this.dragging !== null) { this.dragging.point = point; } },
       drop: this.drop,
       cancel: () => { this.change(() => { this.endDrag(); }); },
+      band: this.band,
+      bandEnd: () => { this.banded = null; this.bandBox.hidden = true; },
       pan: (x, y) => { this.view.pan(x, y); this.draw(); },
       zoom: (factor, about) => { this.view.zoom(factor, about); this.draw(); }
     });
@@ -270,7 +275,7 @@ export class Board {
   /** Typing goes along the last arrow pressed. Enter digs, and a letter with Shift is replanted. Returns whether the key did something. */
   press (key: string, shift = false): boolean {
     const { grid } = this;
-    if (grid === undefined || this.dragging !== null) {
+    if (grid === undefined || this.dragging !== null || this.banded !== null) {
       return false;
     }
     const arrow = arrows[key];
@@ -497,7 +502,7 @@ export class Board {
   private handleRun (grid: Grid, direction: Direction): number[] {
     const [first] = this.selected;
     const run = first === undefined ? [] : grid.run(first, direction);
-    return this.selected.length === 1 || this.selected.every((id) => run.includes(id)) ? run : [];
+    return this.selected.length === 1 || (this.selected.length === run.length && this.selected.every((id) => run.includes(id))) ? run : [];
   }
 
   private looseAt (point: Point): number | undefined {
@@ -534,7 +539,7 @@ export class Board {
     }
     const id = grid.at(view.squareAt(point));
     if (id !== undefined) {
-      // Any letter of a selected word moves all of it
+      // Any letter of several that are selected moves them all
       return this.hold(this.selected.length > 1 && this.selected.includes(id) ? [id, ...this.selected.filter((other) => other !== id)] : [id]);
     }
     for (const direction of ['across', 'down'] as const) {
@@ -549,9 +554,16 @@ export class Board {
     return null;
   };
 
-  private readonly tap = (point: Point, found: Held | null, pointerType: string): void => {
+  private readonly tap = (point: Point, found: Held | null, pointerType: string, more: boolean): void => {
     const { grid, selected } = this;
     if (grid === undefined) {
+      return;
+    }
+    if (more && !inside(point, this.layout.box)) { // those in the tray are only moved one at a time
+      if (found !== null) {
+        const id = grid.at(this.view.squareAt(point));
+        this.selectMore(grid, id === undefined ? found.ids : [id]); // or it's a handle, for its word
+      }
       return;
     }
     this.change(() => {
@@ -573,6 +585,47 @@ export class Board {
         }
       }
     });
+  };
+
+  /** The letters on the grid that are selected, as loose ones can't move with them */
+  private selectedOn (grid: Grid): number[] {
+    return this.selected.filter((id) => grid.where(id) !== undefined);
+  }
+
+  /** Adds letters to what's selected, or takes them out if they all were */
+  private selectMore (grid: Grid, ids: readonly number[]): void {
+    const before = this.selectedOn(grid);
+    const others = before.filter((id) => !ids.includes(id));
+    this.typing = false;
+    this.selected = ids.every((id) => before.includes(id)) ? others : [...others, ...ids];
+    this.draw();
+  }
+
+  /** Selects every letter that a rectangle touches, where the tray isn't over them */
+  private readonly band = (from: Point, to: Point): void => {
+    const { grid, room, view } = this;
+    if (grid === undefined) {
+      return;
+    }
+    const before = this.banded ??= this.selectedOn(grid);
+    const within = ({ x, y }: Point): Point => ({
+      x: Math.min(Math.max(x, room.left), room.left + room.width - 1),
+      y: Math.min(Math.max(y, room.top), room.top + room.height - 1)
+    });
+    const [a, b] = [within(from), within(to)];
+    const [left, top] = [Math.min(a.x, b.x), Math.min(a.y, b.y)];
+    const [width, height] = [Math.abs(a.x - b.x), Math.abs(a.y - b.y)];
+    const first = view.squareAt({ x: left, y: top });
+    const last = view.squareAt({ x: left + width, y: top + height });
+    const touched = grid.letters.map(({ id }) => id).filter((id) => {
+      const square = grid.where(id);
+      return square !== undefined && square.x >= first.x && square.x <= last.x && square.y >= first.y && square.y <= last.y;
+    });
+    this.typing = false;
+    this.selected = [...new Set([...before, ...touched])];
+    Object.assign(this.bandBox.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+    this.bandBox.hidden = false;
+    this.draw();
   };
 
   private readonly liftUp = (held: Held, from: Point, pointerType: string): void => {
@@ -662,8 +715,8 @@ export class Board {
         this.tray.swap(ids[0], swap);
       } else if (to === 'tray') {
         ids.forEach((id) => { grid.lift(id); });
-      } else if (to !== null && to !== 'replant') {
-        grid.move(ids, to);
+      } else if (to !== 'replant' && (to === null || !grid.move(ids, to)) && ids.length > 1) {
+        this.selected = ids; // still, to try again
       }
     });
     if (to === 'replant') {
