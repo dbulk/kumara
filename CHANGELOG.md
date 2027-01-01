@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.0 - 2027-01-01
+
+- The others' grids no longer say how many letters are left, which was nearly always 1 or none
+- The mouse's wheel zooms at the pointer instead of moving the board, and so do two fingers on a trackpad. Drag the board to move it
+- The kūmara on the start screen taper at the ends, like the icon's
+- Select several letters with a mouse, to move them together: hold Shift and click them, or drag a rectangle around them
+- How to Play is much shorter
+
 ## v0.2.0 - 2026-12-29
 
 - Credits links to the game's code, its license and what it's made with, each in a new tab

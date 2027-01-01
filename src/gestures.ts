@@ -6,23 +6,28 @@ const PINCH_WITHIN = 250; // ms after a drag began in which a second finger make
 export interface Handlers<T> {
   /** What's there to drag, if anything */
   find: (point: Point) => T | null;
-  tap: (point: Point, found: T | null, pointerType: string) => void;
+  /** With Shift held, it's to select more */
+  tap: (point: Point, found: T | null, pointerType: string, more: boolean) => void;
   lift: (found: T, from: Point, pointerType: string) => void;
   drag: (point: Point) => void;
   drop: (point: Point) => void;
   /** Puts back what was being dragged */
   cancel: () => void;
+  /** Draws a rectangle around what to select */
+  band: (from: Point, to: Point) => void;
+  bandEnd: () => void;
   pan: (x: number, y: number) => void;
   zoom: (factor: number, about: Point) => void;
 }
 
 type Doing<T> =
-  | { readonly type: 'press', readonly found: T | null }
+  | { readonly type: 'press', readonly found: T | null, readonly more: boolean }
   | { readonly type: 'drag', readonly since: number }
+  | { readonly type: 'band' }
   | { readonly type: 'pan' }
   | { readonly type: 'none' }; // until every finger is up
 
-/** Tells taps, drags, pans and pinches apart. One finger drags what's under it, or pans. Two pan and zoom. */
+/** Tells taps, drags, pans and pinches apart. One finger drags what's under it, or pans, or with Shift selects. Two pan and zoom. */
 export class Gestures<T> {
   private readonly element: HTMLElement;
   private readonly handlers: Handlers<T>;
@@ -44,6 +49,8 @@ export class Gestures<T> {
   stop (): void {
     if (this.doing.type === 'drag') {
       this.handlers.cancel();
+    } else if (this.doing.type === 'band') {
+      this.handlers.bandEnd();
     }
     this.pointers.clear();
     this.doing = { type: 'none' };
@@ -62,11 +69,11 @@ export class Gestures<T> {
     if (this.pointers.size === 0) {
       this.from = point;
       // The middle button pans wherever it is
-      this.doing = event.button === 1 ? { type: 'pan' } : { type: 'press', found: this.handlers.find(point) };
+      this.doing = event.button === 1 ? { type: 'pan' } : { type: 'press', found: this.handlers.find(point), more: event.shiftKey };
       if (event.button === 1) {
         event.preventDefault(); // or some browsers scroll
       }
-    } else if (this.pointers.size === 1) {
+    } else if (this.pointers.size === 1 && this.doing.type !== 'band') {
       if (this.doing.type === 'drag') {
         if (event.timeStamp - this.doing.since > PINCH_WITHIN) {
           return; // a palm, most likely
@@ -91,9 +98,9 @@ export class Gestures<T> {
       if (Math.hypot(point.x - this.from.x, point.y - this.from.y) < SLOP) {
         return;
       }
-      const { found } = this.doing;
+      const { found, more } = this.doing;
       if (found === null) {
-        this.doing = { type: 'pan' };
+        this.doing = { type: more ? 'band' : 'pan' };
       } else {
         this.doing = { type: 'drag', since: event.timeStamp };
         this.handlers.lift(found, this.from, event.pointerType);
@@ -102,6 +109,8 @@ export class Gestures<T> {
     this.pointers.set(event.pointerId, point);
     if (this.doing.type === 'drag') {
       this.handlers.drag(point);
+    } else if (this.doing.type === 'band') {
+      this.handlers.band(this.from, point);
     } else if (this.doing.type === 'pan') {
       const other = [...this.pointers].find(([id]) => id !== event.pointerId)?.[1];
       if (other === undefined) {
@@ -123,9 +132,11 @@ export class Gestures<T> {
       this.doing = { type: 'none' };
     }
     if (doing.type === 'press') {
-      this.handlers.tap(this.from, doing.found, event.pointerType);
+      this.handlers.tap(this.from, doing.found, event.pointerType, doing.more);
     } else if (doing.type === 'drag') {
       this.handlers.drop(this.point(event));
+    } else if (doing.type === 'band') {
+      this.handlers.bandEnd();
     }
   };
 
@@ -135,15 +146,14 @@ export class Gestures<T> {
     }
   };
 
-  /** Two fingers on a trackpad pan, and pinching them comes as a wheel with Ctrl held */
+  /** A mouse's wheel zooms. So do two fingers on a trackpad, as nothing tells them apart. Pinching them comes as a wheel with Ctrl held. */
   private readonly wheel = (event: WheelEvent): void => {
     event.preventDefault();
-    const lines = event.deltaMode === 1 ? 16 : 1;
-    if (event.ctrlKey || event.metaKey) {
-      const by = Math.min(Math.max(event.deltaY * lines, -30), 30); // a notch of a mouse's wheel is far more than a pinch
-      this.handlers.zoom(Math.exp(-by * 0.01), this.point(event));
-    } else {
-      this.handlers.pan(-event.deltaX * lines, -event.deltaY * lines);
+    const by = event.deltaY * (event.deltaMode === 1 ? 33 : 1); // some browsers count in lines, three to a notch
+    const pinch = event.ctrlKey || event.metaKey;
+    const [most, speed] = pinch ? [30, 0.01] : [120, 0.002]; // a notch is about 100, far more than a pinch
+    if (by !== 0) {
+      this.handlers.zoom(Math.exp(-Math.min(Math.max(by, -most), most) * speed), this.point(event));
     }
   };
 }

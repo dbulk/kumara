@@ -103,9 +103,7 @@ header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
   text-align: center;
 }
 .peek svg { display: block; width: 100%; height: calc(76 * var(--px)); fill: var(--skin); }
-.peek p { margin: calc(3 * var(--px)) 0 0; }
-.peek .name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.peek .name + p { margin: 0; }
+.peek p { overflow: hidden; margin: calc(3 * var(--px)) 0 0; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 /* More than one share the room that one has, or near enough */
 .peek:not(:only-child) { width: calc(62 * var(--px)); }
 .peek:not(:only-child) svg { height: calc(54 * var(--px)); }
@@ -198,6 +196,8 @@ dialog .finals { display: flex; gap: calc(12 * var(--px)); margin-bottom: calc(1
 .targets div { border: 2px solid var(--mark); border-radius: calc(var(--size) * .25); background: color-mix(in srgb, var(--mark) 35%, transparent); }
 .targets.blocked div { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 25%, transparent); }
 .cursor { z-index: 1; border: 2px solid var(--mark); border-radius: calc(var(--size) * .25); pointer-events: none; }
+/* Drawn around letters to select them */
+.band { position: absolute; z-index: 1; box-sizing: border-box; border: 2px dashed var(--mark); background: color-mix(in srgb, var(--mark) 15%, transparent); pointer-events: none; }
 /* Which way typing goes */
 .cursor::after {
   content: '';

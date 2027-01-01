@@ -14,7 +14,7 @@ export type Move =
   | { readonly type: 'dig', readonly grid: readonly Placed[] }
   | { readonly type: 'replant', readonly id: number }
   /** How their grid looks, after anyone digs */
-  | { readonly type: 'shape', readonly squares: ReadonlyArray<readonly [x: number, y: number]>, readonly left: number }
+  | { readonly type: 'shape', readonly squares: ReadonlyArray<readonly [x: number, y: number]> }
   /** The grid of anyone it hasn't shown yet, once it's over */
   | { readonly type: 'show', readonly grid: readonly Placed[] };
 
@@ -30,7 +30,7 @@ export type News =
   | { readonly type: 'replanted', readonly by: number, readonly lost?: number, readonly letters: readonly Letter[], readonly bag: number }
   /** Someone's gone for good, and the rest play on. Their letters went back in the bag. */
   | { readonly type: 'left', readonly player: number, readonly players: readonly number[], readonly bag: number }
-  | { readonly type: 'shape', readonly player: number, readonly squares: ReadonlyArray<readonly [x: number, y: number]>, readonly left: number }
+  | { readonly type: 'shape', readonly player: number, readonly squares: ReadonlyArray<readonly [x: number, y: number]> }
   | { readonly type: 'over', readonly winner: number, readonly seconds: number, /** the winner's, unless they won because someone left */ readonly shown: Shown | null }
   | { readonly type: 'shown', readonly player: number, readonly shown: Shown };
 
@@ -102,9 +102,9 @@ export class Table {
       case 'dig': return this.dig(player, move.grid, now);
       case 'replant': return this.replant(player, move.id);
       case 'shape': {
-        const { squares, left } = move;
-        return squares.length + left === state.hands[player].length
-          ? this.tell(() => ({ type: 'shape', player, squares, left })).filter(({ to }) => to !== player)
+        const { squares } = move;
+        return squares.length <= state.hands[player].length
+          ? this.tell(() => ({ type: 'shape', player, squares })).filter(({ to }) => to !== player)
           : [];
       }
       default: return [];

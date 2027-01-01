@@ -1,6 +1,6 @@
 {
   "name": "kumara",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Dig up letters and race to build a crossword",
   "scripts": {
     "start": "vite",
