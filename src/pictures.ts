@@ -30,17 +30,16 @@ const paint = (element: HTMLElement, color: Color | null): void => {
   }
 };
 
-/** The others' grids while playing: their shapes, and how many letters they have left to place */
+/** The others' grids while playing: their shapes */
 export class Peeks {
   readonly element = el('div', { className: 'peeks' });
   private readonly shown = new Map<number, HTMLElement>();
 
-  show (player: number, name: string | null, color: Color | null, squares: readonly Spot[], left: number): void {
+  show (player: number, name: string | null, color: Color | null, squares: readonly Spot[]): void {
     const picture = drawing(squares, 12);
     picture.setAttribute('role', 'img');
     picture.setAttribute('aria-label', name === null ? 'The shape of their grid' : `The shape of ${name}’s grid`);
-    const peek = el('div', { className: 'peek' }, picture,
-      ...name === null ? [el('p', {}, `They have ${left} left`)] : [el('p', { className: 'name' }, name), el('p', {}, `${left} left`)]);
+    const peek = el('div', { className: 'peek' }, picture, el('p', {}, name ?? 'Their grid'));
     paint(peek, color);
     this.shown.set(player, peek);
     this.element.replaceChildren(...[...this.shown].sort(([a], [b]) => a - b).map(([, other]) => other));

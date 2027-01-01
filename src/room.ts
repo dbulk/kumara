@@ -305,12 +305,12 @@ function readMessage (message: string): FromPlayer | null {
   if (typeof data !== 'object' || data === null) {
     return null;
   }
-  const { type, grid, id, squares, left, ready, name } = data;
+  const { type, grid, id, squares, ready, name } = data;
   switch (type) {
     case 'dig':
     case 'show': return isListOf(grid, 3) ? { type, grid: grid as unknown as Placed[] } : null;
     case 'replant': return isWhole(id) ? { type, id } : null;
-    case 'shape': return isListOf(squares, 2) && isWhole(left) && left >= 0 ? { type, squares: squares as unknown as Array<[number, number]>, left } : null;
+    case 'shape': return isListOf(squares, 2) ? { type, squares: squares as unknown as Array<[number, number]> } : null;
     case 'ready': return typeof ready === 'boolean' ? { type, ready } : null;
     case 'name': return typeof name === 'string' ? { type, name: tidy(name) } : null;
     case 'leave': return { type };
