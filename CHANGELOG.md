@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The kūmara on the start screen taper at the ends, like the icon's
+
 ## v0.2.0 - 2026-12-29
 
 - Credits links to the game's code, its license and what it's made with, each in a new tab
