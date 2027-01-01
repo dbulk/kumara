@@ -75,24 +75,16 @@ function tuber (context: CanvasRenderingContext2D, x: number, y: number, length:
   context.translate(x, y);
   context.rotate(angle);
   context.scale(length / 34, length / 34);
-  context.strokeStyle = skin;
   context.fillStyle = skin;
   context.lineCap = 'round';
-  // Thin roots at both ends
-  context.lineWidth = 1.8;
-  context.beginPath();
-  context.moveTo(30, -1);
-  context.bezierCurveTo(37, -1, 38, -6, 46, -5);
-  context.moveTo(-31, 2);
-  context.bezierCurveTo(-38, 1, -39, 6, -46, 4);
-  context.stroke();
-  const body = new Path2D('M-33 2C-34-7-25-13-14-13C-5-18 6-18 15-14C25-14 34-8 33 1C33 9 23 11 14 13C5 18-7 17-15 14C-25 14-32 10-33 2');
+  // It tapers to a thin root at both ends
+  const body = new Path2D('M-46 4C-40 3-36 0-32-4C-28-11-21-13-14-13C-5-18 6-18 15-14C23-14 29-10 33-6C36-4 40-4 46-5C41-2 37 1 33 5C29 10 22 12 14 13C5 18-7 17-15 14C-23 14-29 11-33 7C-37 5-41 5-46 4');
   context.fill(body);
   context.clip(body);
   // In shade underneath, with a shine on top and creases in its skin
   context.globalAlpha = 0.25;
   context.fillStyle = '#000';
-  context.fill(new Path2D('M-40 3C-20 13 14 13 38-3L38 24L-40 24'));
+  context.fill(new Path2D('M-46 4C-20 13 14 13 46-5L46 24L-46 24'));
   context.lineWidth = 2.4;
   context.strokeStyle = '#fff';
   context.stroke(new Path2D('M-15-8C-7-12 2-11 9-10'));
