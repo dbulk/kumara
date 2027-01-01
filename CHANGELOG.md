@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The others' grids no longer say how many letters are left, which was nearly always 1 or none
+
 ## v0.2.0 - 2026-12-29
 
 - Credits links to the game's code, its license and what it's made with, each in a new tab

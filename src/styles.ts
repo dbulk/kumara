@@ -103,9 +103,7 @@ header { order: -1; padding: calc(8 * var(--px)) calc(10 * var(--px)); }
   text-align: center;
 }
 .peek svg { display: block; width: 100%; height: calc(76 * var(--px)); fill: var(--skin); }
-.peek p { margin: calc(3 * var(--px)) 0 0; }
-.peek .name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.peek .name + p { margin: 0; }
+.peek p { overflow: hidden; margin: calc(3 * var(--px)) 0 0; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 /* More than one share the room that one has, or near enough */
 .peek:not(:only-child) { width: calc(62 * var(--px)); }
 .peek:not(:only-child) svg { height: calc(54 * var(--px)); }

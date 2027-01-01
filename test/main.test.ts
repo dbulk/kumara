@@ -235,10 +235,10 @@ test('a room for four can be started by its maker with three, and goes on when o
   wait(1);
   look(element).click('Start Now');
   assert.equal(element.state, 'playing');
-  assert.deepEqual(peeks(element), ['Gold21 left', 'Purple21 left']);
+  assert.deepEqual(peeks(element), ['Gold', 'Purple']);
   host.send(1, { type: 'leave' });
   assert.equal(message(element), 'Gold has left the game');
-  assert.deepEqual(peeks(element), ['Purple21 left']);
+  assert.deepEqual(peeks(element), ['Purple']);
   host.send(2, { type: 'leave' });
   assert.equal(look(element).title, 'Everyone else left, so you win');
 });
@@ -250,7 +250,7 @@ test('with only two they have no names', async () => {
   wait(1);
   look(element).click('Start');
   host.send(1, { type: 'ready', ready: true });
-  assert.deepEqual(peeks(element), ['They have 21 left']);
+  assert.deepEqual(peeks(element), ['Their grid']);
   host.send(1, { type: 'leave' });
   assert.equal(look(element).title, 'They left, so you win');
 });
@@ -275,5 +275,5 @@ test('names are used where there are any, and one being typed survives someone c
   assert.equal(localStorage.getItem('kumara:name'), '"Ana"');
   host.send(1, { type: 'ready', ready: true });
   host.send(2, { type: 'ready', ready: true });
-  assert.deepEqual(peeks(element), ['Sam21 left', 'Purple21 left']);
+  assert.deepEqual(peeks(element), ['Sam', 'Purple']);
 });
