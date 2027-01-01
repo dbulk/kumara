@@ -234,14 +234,13 @@ class KumaraGame extends Shell {
   }
 
   protected helpContent (): Content {
+    const touch = window.matchMedia('(pointer: coarse)').matches;
     return [
-      'Race to build a crossword from your letters. Every run of two or more, across and down, has to be a word. There are no turns.',
-      'When all your letters are in place, Dig! That’s when the words are checked. Then everyone draws a letter. When there are too few left to go around, the next to finish wins.',
-      'Stuck with a letter? Tap it and then Replant, or drag it there. It goes back in the bag, and you draw three.',
-      'The small pictures are the shapes of the other grids when someone last dug.',
-      'Drag a letter, or tap it and then a square. To move a word, tap one of its letters, then drag the round handle at its start. Pinch or scroll to zoom.',
-      'With a mouse, hold Shift and click letters, or drag around them, to move several together.',
-      'With a keyboard, move with the arrows and type. Words go the way of the last arrow. Enter digs, and Shift with a letter replants it.'
+      'Race to fit all your letters into one crossword.',
+      'All placed? Dig! Everyone draws another letter. When there aren’t enough to go around, the next to finish wins.',
+      'Stuck with a letter? Replant it, and draw three.',
+      'Drag letters to move them. Tap one to drag its whole word by the round handle.',
+      ...touch ? [] : ['Hold Shift to select several. Or type: arrows move, Enter digs, and Shift with a letter replants it.']
     ];
   }
 
