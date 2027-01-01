@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The mouse's wheel zooms at the pointer instead of moving the board, and so do two fingers on a trackpad. Drag the board to move it
+
 ## v0.2.0 - 2026-12-29
 
 - Credits links to the game's code, its license and what it's made with, each in a new tab
