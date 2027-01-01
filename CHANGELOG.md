@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The others' grids no longer say how many letters are left, which was nearly always 1 or none
+- The mouse's wheel zooms at the pointer instead of moving the board, and so do two fingers on a trackpad. Drag the board to move it
 
 ## v0.2.0 - 2026-12-29
 

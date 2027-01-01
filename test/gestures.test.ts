@@ -4,7 +4,7 @@ import './browser.ts';
 import { Gestures } from '../src/gestures.ts';
 
 /** Records what a series of pointer events is taken for. Anything left of x = 100 can be dragged. */
-function record (): { log: string[], send: (type: string, id: number, x: number, y: number, button?: number) => void } {
+function record (): { log: string[], element: HTMLElement, send: (type: string, id: number, x: number, y: number, button?: number) => void } {
   const log: string[] = [];
   const element = document.createElement('div');
   element.setPointerCapture = () => {};
@@ -20,6 +20,7 @@ function record (): { log: string[], send: (type: string, id: number, x: number,
   });
   return {
     log,
+    element,
     send (type, pointerId, clientX, clientY, button = 0) {
       element.dispatchEvent(Object.assign(new MouseEvent(`pointer${type}`, { clientX, clientY, button, bubbles: true }), { pointerId, pointerType: 'touch' }));
     }
@@ -63,4 +64,15 @@ test('when the browser takes the pointer away, the letter goes back', () => {
   send('cancel', 1, 70, 50);
   send('up', 1, 70, 50);
   assert.deepEqual(log, ['lift letter', 'cancel']);
+});
+
+test('the wheel zooms, by as much for a notch whether it counts in pixels or lines, and never pans', () => {
+  const { log, element } = record();
+  const wheel = (props: object): void => {
+    element.dispatchEvent(Object.assign(new MouseEvent('wheel', { bubbles: true, cancelable: true }), { deltaX: 0, deltaY: 0, deltaMode: 0, ...props }));
+  };
+  wheel({ deltaY: -99 });
+  wheel({ deltaY: -3, deltaMode: 1 });
+  wheel({ deltaX: 50 });
+  assert.deepEqual(log, [`zoom ${Math.exp(0.198)}`, `zoom ${Math.exp(0.198)}`]);
 });
