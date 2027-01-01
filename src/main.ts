@@ -240,6 +240,7 @@ class KumaraGame extends Shell {
       'Stuck with a letter? Tap it and then Replant, or drag it there. It goes back in the bag, and you draw three.',
       'The small pictures are the shapes of the other grids when someone last dug.',
       'Drag a letter, or tap it and then a square. To move a word, tap one of its letters, then drag the round handle at its start. Pinch to zoom.',
+      'With a mouse, hold Shift and click letters, or drag around them, to move several together.',
       'With a keyboard, move with the arrows and type. Words go the way of the last arrow. Enter digs, and Shift with a letter replants it.'
     ];
   }

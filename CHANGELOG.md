@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Select several letters with a mouse, to move them together: hold Shift and click them, or drag a rectangle around them
+
 ## v0.2.0 - 2026-12-29
 
 - Credits links to the game's code, its license and what it's made with, each in a new tab

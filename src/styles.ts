@@ -198,6 +198,8 @@ dialog .finals { display: flex; gap: calc(12 * var(--px)); margin-bottom: calc(1
 .targets div { border: 2px solid var(--mark); border-radius: calc(var(--size) * .25); background: color-mix(in srgb, var(--mark) 35%, transparent); }
 .targets.blocked div { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 25%, transparent); }
 .cursor { z-index: 1; border: 2px solid var(--mark); border-radius: calc(var(--size) * .25); pointer-events: none; }
+/* Drawn around letters to select them */
+.band { position: absolute; z-index: 1; box-sizing: border-box; border: 2px dashed var(--mark); background: color-mix(in srgb, var(--mark) 15%, transparent); pointer-events: none; }
 /* Which way typing goes */
 .cursor::after {
   content: '';
