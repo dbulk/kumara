@@ -240,7 +240,7 @@ class KumaraGame extends Shell {
       'All placed? Dig! Everyone draws another letter. When there aren’t enough to go around, the next to finish wins.',
       'Stuck with a letter? Replant it, and draw three.',
       'Drag letters to move them. Tap one to drag its whole word by the round handle.',
-      ...touch ? [] : ['Hold Shift to select several. Or type: arrows move, Enter digs, and Shift with a letter replants it.']
+      ...touch ? [] : ['Hold Shift and drag to select multiple tiles. Or type: arrows move, Enter digs, and Shift with a letter replants it.']
     ];
   }
 
